@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Upload,
   FileCheck,
@@ -10,6 +10,14 @@ import {
 } from 'lucide-react';
 import AuthLayout from '../components/AuthLayout';
 import { authService } from '../services/authService';
+import {
+  VENEZUELA_ESTADOS,
+  validateEmailAddress,
+  formatToDDMMYY,
+  getEighteenYearsAgoDateString,
+  validateDateOfBirth,
+  validateCredentialsStep
+} from '../utils/registrationValidation';
 import '../styles/Register.css';
 
 // Configuración de los 7 pasos independientes y progresivos
@@ -59,161 +67,6 @@ const STEPS_CONFIG = [
     category: 'Seguridad'
   }
 ];
-
-// Lista oficial de Estados de Venezuela para normalización de direcciones
-const VENEZUELA_ESTADOS = [
-  'Distrito Capital',
-  'Miranda',
-  'Zulia',
-  'Carabobo',
-  'Aragua',
-  'Lara',
-  'Anzoátegui',
-  'Bolívar',
-  'Táchira',
-  'Mérida',
-  'Falcón',
-  'Monagas',
-  'Nueva Esparta',
-  'Sucre',
-  'Portuguesa',
-  'Barinas',
-  'Guárico',
-  'Trujillo',
-  'Yaracuy',
-  'Apure',
-  'Cojedes',
-  'Delta Amacuro',
-  'Amazonas',
-  'La Guaira'
-];
-
-// Lista negra estricta de proveedores de correo temporal / desechable
-const DISPOSABLE_EMAIL_DOMAINS = new Set([
-  'tempmail.com', 'tempmail.net', 'temp-mail.org', 'guerrillamail.com', 'guerrillamail.net',
-  'mailinator.com', '10minutemail.com', 'throwawaymail.com', 'yopmail.com', 'yopmail.fr',
-  'sharklasers.com', 'trashmail.com', 'trashmail.net', 'dispostable.com', 'fakeinbox.com',
-  'fakemailgenerator.com', 'mytemp.email', 'mohmal.com', 'generator.email', 'emailondeck.com',
-  'burnermail.io', 'crazymailing.com', 'getnada.com', 'inboxkitten.com', 'dropmail.me',
-  'tempail.com', 'zillamail.com', 'maildrop.cc', 'tempinbox.com', 'nada.ltd', 'getairmail.com'
-]);
-
-// Lista de dominios de correo legítimos y comunes
-const TRUSTED_EMAIL_DOMAINS = new Set([
-  'gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'icloud.com', 'live.com',
-  'proton.me', 'protonmail.com', 'aol.com', 'zoho.com', 'cantv.net', 'intercable.net',
-  'movistar.com.ve', 'ucv.ve', 'usb.ve', 'ula.ve', 'ucab.edu.ve', 'urbe.edu'
-]);
-
-// Detector de dominios sospechosos o con patrones de teclado aleatorio (ej: qowidnqowid.com)
-const isGibberishDomain = (domainName) => {
-  const name = domainName.toLowerCase();
-
-  // 1. Detectar secuencias repetidas de 4+ caracteres (como 'qowid' en 'qowidnqowid' o 'asdfasdf')
-  for (let len = 4; len <= Math.floor(name.length / 2); len++) {
-    for (let i = 0; i <= name.length - len * 2; i++) {
-      const sub = name.slice(i, i + len);
-      if (name.slice(i + len).includes(sub)) {
-        return true;
-      }
-    }
-  }
-
-  // 2. Bloquear más de 4 consonantes consecutivas (ej: 'dfghj', 'bcdfgh')
-  if (/[bcdfghjklmnpqrstvwxyz]{5,}/i.test(name)) {
-    return true;
-  }
-
-  // 3. Debe contener al menos una vocal
-  if (!/[aeiou]/i.test(name)) {
-    return true;
-  }
-
-  // 4. Bloquear repetición excesiva del mismo caracter (ej: 'aaaa', 'xxxx')
-  if (/([a-z0-9])\1{3,}/i.test(name)) {
-    return true;
-  }
-
-  // 5. Proporción de vocales anómala (menor a 15% o mayor a 85%)
-  const vowels = (name.match(/[aeiou]/gi) || []).length;
-  const ratio = vowels / name.length;
-  if (ratio < 0.15 || ratio > 0.85) {
-    return true;
-  }
-
-  return false;
-};
-
-// Validador completo de integridad de correo electrónico
-const validateEmailAddress = (email) => {
-  if (!email || !email.trim()) {
-    return 'Por favor ingrese su correo electrónico.';
-  }
-
-  const trimmed = email.trim().toLowerCase();
-
-  // Validación de estructura RFC estándar
-  const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,12}$/;
-  if (!emailRegex.test(trimmed)) {
-    return 'El formato de correo no es válido (ejemplo: usuario@dominio.com).';
-  }
-
-  const parts = trimmed.split('@');
-  if (parts.length !== 2) {
-    return 'El correo electrónico no es válido.';
-  }
-
-  const [localPart, domain] = parts;
-
-  if (localPart.length < 2) {
-    return 'El usuario del correo es demasiado corto.';
-  }
-
-  // Verificar si es un dominio temporal conocido
-  if (DISPOSABLE_EMAIL_DOMAINS.has(domain)) {
-    return 'No se admiten correos electrónicos temporales o desechables por motivos de seguridad bancaria.';
-  }
-
-  const domainParts = domain.split('.');
-  if (domainParts.length < 2) {
-    return 'El dominio del correo debe incluir una extensión válida (ej: .com, .net).';
-  }
-
-  const mainDomain = domainParts[0];
-  const tld = domainParts[domainParts.length - 1];
-
-  if (tld.length < 2) {
-    return 'La extensión del dominio debe tener al menos 2 caracteres.';
-  }
-
-  // Si no es un proveedor común conocido, analizar si el dominio es teclado aleatorio / sospechoso
-  if (!TRUSTED_EMAIL_DOMAINS.has(domain)) {
-    if (isGibberishDomain(mainDomain)) {
-      return `El dominio "@${domain}" parece generado aleatoriamente o no es un servidor de correo válido. Use un correo real.`;
-    }
-  }
-
-  return null;
-};
-
-// Formateador visual a DD/MM/YY a partir del valor ISO (YYYY-MM-DD)
-const formatToDDMMYY = (isoDate) => {
-  if (!isoDate) return '';
-  const parts = isoDate.split('-');
-  if (parts.length !== 3) return isoDate;
-  const year = parts[0];
-  const month = parts[1];
-  const day = parts[2];
-  const shortYear = year.slice(-2);
-  return `${day}/${month}/${shortYear}`;
-};
-
-// Obtener fecha límite de mayoría de edad (18 años atrás desde hoy)
-const getEighteenYearsAgoDateString = () => {
-  const d = new Date();
-  d.setFullYear(d.getFullYear() - 18);
-  return d.toISOString().split('T')[0];
-};
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -391,35 +244,6 @@ export default function RegisterPage() {
     if (errorMessage) setErrorMessage('');
   };
 
-  // Validador de fecha de nacimiento con calendario
-  const validateDateOfBirth = (dateVal) => {
-    if (!dateVal) {
-      return 'Por favor seleccione su fecha de nacimiento en el calendario.';
-    }
-
-    const dateObj = new Date(dateVal);
-    if (isNaN(dateObj.getTime())) {
-      return 'Fecha de nacimiento no válida.';
-    }
-
-    const minDate = new Date('1920-01-01');
-    if (dateObj < minDate) {
-      return 'Por favor seleccione un año de nacimiento válido (posterior a 1920).';
-    }
-
-    const today = new Date();
-    if (dateObj > today) {
-      return 'La fecha de nacimiento no puede ser futura.';
-    }
-
-    const eighteenYearsAgo = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate());
-    if (dateObj > eighteenYearsAgo) {
-      return 'Debes tener al menos 18 años cumplidos para registrarte en Astro Bank.';
-    }
-
-    return null;
-  };
-
   // Validación independiente por cada paso
   const validateCurrentStep = () => {
     // Paso 1: Documento y Archivo adjunto
@@ -520,37 +344,13 @@ export default function RegisterPage() {
     }
     // Paso 7: Usuario y contraseña
     else if (step === 7) {
-      if (!formData.usuario.trim()) {
-        setErrorMessage('Por favor ingrese su usuario deseado.');
-        return false;
-      }
-      if (formData.usuario.trim().length < 4) {
-        setErrorMessage('El usuario debe tener al menos 4 caracteres.');
-        return false;
-      }
-      if (!formData.contrasena || formData.contrasena.length < 8) {
-        setErrorMessage('La contraseña debe tener al menos 8 caracteres.');
-        return false;
-      }
-      if (formData.contrasena.length > 16) {
-        setErrorMessage('La contraseña no puede tener más de 16 caracteres.');
-        return false;
-      }
-      // Verificar complejidad: al menos 1 mayúscula, 1 número y 1 carácter especial
-      if (!/[A-Z]/.test(formData.contrasena)) {
-        setErrorMessage('La contraseña debe contener al menos una letra mayúscula (Ej: A, B, C...).');
-        return false;
-      }
-      if (!/[0-9]/.test(formData.contrasena)) {
-        setErrorMessage('La contraseña debe contener al menos un número (Ej: 1, 2, 3...).');
-        return false;
-      }
-      if (!/[^A-Za-z0-9]/.test(formData.contrasena)) {
-        setErrorMessage('La contraseña debe contener al menos un carácter especial (Ej: !, @, #, $, %).');
-        return false;
-      }
-      if (formData.contrasena !== formData.confirmarContrasena) {
-        setErrorMessage('Las contraseñas no coinciden. Verifíquelas.');
+      const credErr = validateCredentialsStep({
+        usuario: formData.usuario,
+        contrasena: formData.contrasena,
+        confirmarContrasena: formData.confirmarContrasena
+      });
+      if (credErr) {
+        setErrorMessage(credErr);
         return false;
       }
     }
@@ -1233,6 +1033,13 @@ export default function RegisterPage() {
               )}
             </button>
           </div>
+
+          {step === 1 && (
+            <div className="register-switch-portal-hint">
+              <span>¿Deseas abrir un portafolio como inversionista? </span>
+              <Link to="/registro-inversionistas">Regístrate como Inversionista</Link>
+            </div>
+          )}
         </form>
 
         {/* Modal de éxito de registro */}

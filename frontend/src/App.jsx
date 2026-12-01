@@ -4,7 +4,10 @@ import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import InvestorLoginPage from './pages/InvestorLoginPage'
 import RegisterPage from './pages/RegisterPage'
+import InvestorRegisterPage from './pages/InvestorRegisterPage'
 import DashboardPage from './pages/DashboardPage'
+import StaffLoginPage from './pages/StaffLoginPage'
+import StaffPanelPage from './pages/StaffPanelPage'
 import QuienesSomosPage from './pages/QuienesSomosPage'
 import SolucionesCreditoPage from './pages/SolucionesCreditoPage'
 import ParaInversionistasPage from './pages/ParaInversionistasPage'
@@ -42,7 +45,12 @@ function App() {
         
         {/* Registro y Dashboard */}
         <Route path="/registro" element={<RegisterPage />} />
+        <Route path="/registro-inversionistas" element={<InvestorRegisterPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
+
+        {/* Acceso oculto exclusivo de oficina (Analista / Administrador) */}
+        <Route path="/acceso-staff" element={<StaffLoginPage />} />
+        <Route path="/panel-staff" element={<StaffPanelPage />} />
 
         {/* Páginas informativas (Sobre nosotros) */}
         <Route path="/quienes-somos" element={<QuienesSomosPage />} />

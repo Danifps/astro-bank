@@ -67,6 +67,26 @@ export default function InvestorLoginPage() {
     }
   };
 
+  const handleDemoAccess = async () => {
+    if (loading) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await authService.demoLogin('inversionista');
+      if (res.ok && res.usuario) {
+        authService.saveSession({
+          ...res.usuario,
+          perfil: 'Inversionista'
+        }, res);
+        navigate('/dashboard');
+      } else {
+        setError(res?.mensaje || 'No se pudo iniciar el acceso provisional de inversionista.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <AuthLayout visual={<InvestorIllustration />}>
       <div className="auth-form-card">
@@ -154,11 +174,29 @@ export default function InvestorLoginPage() {
           <div className="register-switch-container">
             <span className="register-switch-text">
               ¿Deseas invertir con nosotros?{' '}
-              <Link to="/registro" className="register-switch-link">
+              <Link to="/registro-inversionistas" className="register-switch-link">
                 Abre tu portafolio de inversión
               </Link>
             </span>
           </div>
+
+          {/* Botón provisional de acceso rápido (Solo desarrollo local) */}
+          {import.meta.env.DEV && (
+            <div className="demo-access-wrapper">
+              <button
+                type="button"
+                className="bank-btn-demo"
+                onClick={handleDemoAccess}
+                disabled={loading}
+              >
+                <span className="demo-badge-pill">Provisional</span>
+                <span>Entrar como Inversionista (Demo)</span>
+              </button>
+              <span className="demo-credentials-note">
+                Usuario de prueba: <strong>demo.inversionista</strong> (Perfil Moderado)
+              </span>
+            </div>
+          )}
         </form>
       </div>
     </AuthLayout>

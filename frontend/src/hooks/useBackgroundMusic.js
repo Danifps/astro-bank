@@ -1,23 +1,24 @@
-﻿import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 
 /**
  * Hook de música de fondo corporativa para Astro Bank.
  *
- * - Reproduce una pista corporativa libre de derechos (Mixkit: "Infinity" - Arulo,
- *   https://mixkit.co/license/#music) desde /audio/corporate-background.mp3.
- * - Fade-in de 3 segundos al entrar y fade-out de 2 segundos al salir.
- * - El estado de mute se guarda en localStorage para no volver a preguntar.
- * - Respeta la política de autoplay de los navegadores (se inicia tras la
- *   primera interacción del usuario).
- * - Todo está envuelto en try/catch para que nunca rompa el render de la
- *   página, incluso si el navegador bloquea el audio o localStorage.
+ * - Reproduce una pista corporativa libre de derechos desde
+ *   /audio/corporate-background.mp3 (con fallback a /audio/opcion2.mp3).
+ * - Fade-in suave al entrar y fade-out al salir de la landing.
+ * - El estado de mute se guarda en localStorage.
+ * - Maneja correctamente la política de autoplay de los navegadores (inicia
+ *   automáticamente cuando el navegador lo permite, o al primer clic/tecla/toque).
+ * - Evita el bug de mutear al hacer clic por primera vez cuando el navegador
+ *   aún bloqueaba el autoplay.
  */
 
 const STORAGE_KEY = 'astrobank:bgm-muted';
-const FADE_IN_SECONDS = 3;
-const FADE_OUT_SECONDS = 2;
-const TARGET_VOLUME = 0.10;
-const TRACK_URL = '/audio/corporate-background.mp3';
+const FADE_IN_SECONDS = 1.5;
+const FADE_OUT_SECONDS = 1.2;
+const TARGET_VOLUME = 0.30;
+const PRIMARY_TRACK_URL = '/audio/corporate-background.mp3';
+const FALLBACK_TRACK_URL = '/audio/opcion2.mp3';
 
 let sharedAudio = null;
 let fadeRaf = null;
@@ -27,10 +28,23 @@ function getAudio() {
   try {
     if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
     if (!sharedAudio) {
-      const audio = new Audio(TRACK_URL);
+      const audio = new Audio(PRIMARY_TRACK_URL);
       audio.loop = true;
       audio.preload = 'auto';
       audio.volume = 0;
+
+      // Fallback automático si falla la pista principal
+      audio.addEventListener('error', () => {
+        try {
+          if (audio.src && !audio.src.includes(FALLBACK_TRACK_URL)) {
+            audio.src = FALLBACK_TRACK_URL;
+            audio.load();
+          }
+        } catch {
+          // Ignora errores en fallback.
+        }
+      });
+
       sharedAudio = audio;
     }
     return sharedAudio;
@@ -121,56 +135,38 @@ function readMuted() {
 
 export function useBackgroundMusic() {
   const [muted, setMuted] = useState(readMuted);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [needsInteraction, setNeedsInteraction] = useState(false);
 
-  const applyMute = useCallback((isMuted) => {
-    try {
-      const audio = getAudio();
-      if (!audio) return;
-      const target = isMuted ? 0 : TARGET_VOLUME;
-      // Intenta reproducir en el gesto del usuario (clic en mute) y ajusta volumen.
-      ensurePlaying().then(() => {
-        try {
-          if (activeMounts <= 0) return;
-          fadeVolume(target, 0.4);
-        } catch {
-          // Ignora errores al aplicar mute.
-        }
-      });
-    } catch {
-      // Si falla el audio, simplemente no se aplica el cambio de volumen.
-    }
-  }, []);
-
-  const toggleMute = useCallback(() => {
-    setMuted((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(STORAGE_KEY, String(next));
-      } catch {
-        // Ignora errores de cuota de localStorage.
-      }
-      try {
-        applyMute(next);
-      } catch {
-        // Ignora errores de audio al mutear.
-      }
-      return next;
-    });
-  }, [applyMute]);
+  const mutedRef = useRef(muted);
+  useEffect(() => {
+    mutedRef.current = muted;
+  }, [muted]);
 
   const beginFadeIn = useCallback(() => {
     try {
       const audio = getAudio();
       if (!audio) return;
-      const isMuted = readMuted();
-      const target = isMuted ? 0 : TARGET_VOLUME;
+      if (mutedRef.current) {
+        setNeedsInteraction(false);
+        return;
+      }
+
+      if (audio.paused) {
+        audio.volume = 0;
+      }
+
       ensurePlaying().then((playing) => {
         try {
-          if (!playing) return;
           if (activeMounts <= 0) return;
-          // Siempre entra desde silencio para un fundido perceptible.
-          if (audio.volume > target) audio.volume = 0;
-          fadeVolume(target, FADE_IN_SECONDS);
+          if (!playing) {
+            setIsPlaying(false);
+            setNeedsInteraction(true);
+            return;
+          }
+          setIsPlaying(true);
+          setNeedsInteraction(false);
+          fadeVolume(TARGET_VOLUME, FADE_IN_SECONDS);
         } catch {
           // Ignora errores al iniciar el fundido de entrada.
         }
@@ -192,6 +188,7 @@ export function useBackgroundMusic() {
           if (activeMounts <= 0) {
             audio.pause();
             audio.currentTime = 0;
+            setIsPlaying(false);
           }
         } catch {
           // Ignora errores al pausar tras el fundido de salida.
@@ -209,6 +206,77 @@ export function useBackgroundMusic() {
     }
   }, []);
 
+  const toggleMute = useCallback(() => {
+    try {
+      const audio = getAudio();
+      const currentlyMuted = mutedRef.current;
+
+      // Si el audio estaba pausado (bloqueado por autoplay) y no estaba muteado,
+      // el primer clic en el botón debe ACTIVAR y reproducir la música en lugar de mutearla.
+      const shouldUnmuteAndPlay = currentlyMuted || !audio || audio.paused;
+      const nextMuted = !shouldUnmuteAndPlay;
+
+      mutedRef.current = nextMuted;
+      setMuted(nextMuted);
+
+      try {
+        localStorage.setItem(STORAGE_KEY, String(nextMuted));
+      } catch {
+        // Ignora errores de localStorage.
+      }
+
+      if (!audio) return;
+
+      if (nextMuted) {
+        fadeVolume(0, 0.35, () => {
+          try {
+            if (mutedRef.current) {
+              audio.pause();
+              setIsPlaying(false);
+            }
+          } catch {
+            // Ignora errores al pausar.
+          }
+        });
+      } else {
+        if (audio.paused) {
+          audio.volume = 0.05;
+        }
+        ensurePlaying().then((playing) => {
+          if (activeMounts <= 0) return;
+          if (playing) {
+            setIsPlaying(true);
+            setNeedsInteraction(false);
+            fadeVolume(TARGET_VOLUME, 0.6);
+          }
+        });
+      }
+    } catch {
+      // Ignora errores al alternar mute.
+    }
+  }, []);
+
+  // Sincroniza estado real del elemento Audio
+  useEffect(() => {
+    const audio = getAudio();
+    if (!audio) return;
+
+    const onPlay = () => setIsPlaying(!audio.paused);
+    const onPause = () => setIsPlaying(false);
+
+    audio.addEventListener('play', onPlay);
+    audio.addEventListener('playing', onPlay);
+    audio.addEventListener('pause', onPause);
+    audio.addEventListener('ended', onPause);
+
+    return () => {
+      audio.removeEventListener('play', onPlay);
+      audio.removeEventListener('playing', onPlay);
+      audio.removeEventListener('pause', onPause);
+      audio.removeEventListener('ended', onPause);
+    };
+  }, []);
+
   // Montaje/desmontaje de la landing: controla entrada y salida de música.
   useEffect(() => {
     activeMounts += 1;
@@ -216,11 +284,13 @@ export function useBackgroundMusic() {
       const audio = getAudio();
       if (audio) {
         cancelFade();
-        audio.volume = 0;
-        try {
-          audio.currentTime = 0;
-        } catch {
-          // Ignora errores al reiniciar la posición de reproducción.
+        if (audio.paused) {
+          audio.volume = 0;
+          try {
+            audio.currentTime = 0;
+          } catch {
+            // Ignora errores al reiniciar la posición.
+          }
         }
       }
       beginFadeIn();
@@ -240,11 +310,14 @@ export function useBackgroundMusic() {
     };
   }, [beginFadeIn, beginFadeOut]);
 
-  // Reintenta iniciar el audio en interacciones del usuario (autoplay).
+  // Reintenta iniciar el audio en la primera interacción del usuario (política de autoplay).
   useEffect(() => {
-    const handleInteraction = () => {
+    const handleInteraction = (event) => {
       try {
-        if (activeMounts <= 0) return;
+        if (activeMounts <= 0 || mutedRef.current) return;
+        // Si el usuario hizo clic directamente en el botón de mute/unmute, dejar que toggleMute lo maneje.
+        if (event?.target?.closest?.('[data-bgm-toggle="true"]')) return;
+
         const audio = getAudio();
         if (!audio) return;
         if (audio.paused) {
@@ -254,16 +327,16 @@ export function useBackgroundMusic() {
         // Ignora errores al manejar la interacción.
       }
     };
+
+    const events = ['click', 'pointerdown', 'mousedown', 'touchstart', 'keydown'];
     try {
-      document.addEventListener('pointerdown', handleInteraction);
-      document.addEventListener('keydown', handleInteraction);
+      events.forEach((evt) => document.addEventListener(evt, handleInteraction, { passive: true }));
     } catch {
       // Ignora errores al agregar listeners.
     }
     return () => {
       try {
-        document.removeEventListener('pointerdown', handleInteraction);
-        document.removeEventListener('keydown', handleInteraction);
+        events.forEach((evt) => document.removeEventListener(evt, handleInteraction));
       } catch {
         // Ignora errores al remover listeners.
       }
@@ -284,7 +357,7 @@ export function useBackgroundMusic() {
         if (activeMounts <= 0) return;
         if (document.visibilityState === 'hidden') {
           beginFadeOut();
-        } else if (document.visibilityState === 'visible') {
+        } else if (document.visibilityState === 'visible' && !mutedRef.current) {
           beginFadeIn();
         }
       } catch {
@@ -309,5 +382,5 @@ export function useBackgroundMusic() {
     };
   }, [beginFadeIn, beginFadeOut]);
 
-  return { muted, toggleMute };
+  return { muted, isPlaying, needsInteraction, toggleMute };
 }

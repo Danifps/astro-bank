@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { login, register } from '../controllers/authController.js';
+import { demoLogin, login, register, registerInvestor } from '../controllers/authController.js';
 import {
   checkLoginIpBlock,
   clearSessionCookie,
@@ -24,7 +24,9 @@ const registerLimiter = createRateLimiter({
 });
 
 router.post('/login', requireTrustedOrigin, checkLoginIpBlock, login);
+router.post('/demo-login', requireTrustedOrigin, demoLogin);
 router.post('/register', requireTrustedOrigin, registerLimiter, uploadDocument, parseRegistrationPayload, sanitizeInput, register);
+router.post('/register-investor', requireTrustedOrigin, registerLimiter, uploadDocument, parseRegistrationPayload, sanitizeInput, registerInvestor);
 router.post('/logout', requireTrustedOrigin, (_req, res) => {
   clearSessionCookie(res);
   return res.status(204).end();

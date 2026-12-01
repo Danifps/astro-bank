@@ -3325,3 +3325,1314 @@
   border-top-color: #1E2638 !important;
   color: #64748B !important;
 }
+
+/* ========================================================
+   ESTILOS DEL PORTAL DE INVERSIONISTAS (LIGHT + DARK)
+   ======================================================== */
+.investor-wallet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 190px;
+}
+
+.investor-withdraw-outline-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+}
+
+.investor-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.investor-filter-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.investor-filter-pill {
+  padding: 7px 14px;
+  border-radius: 9999px;
+  border: 1.5px solid #E2E8F0;
+  background-color: #FFFFFF;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.investor-filter-pill:hover {
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+
+.investor-filter-pill.active {
+  background-color: #0000FF;
+  border-color: #0000FF;
+  color: #FFFFFF;
+}
+
+.investor-funds-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 22px;
+}
+
+@media (max-width: 900px) {
+  .investor-funds-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.investor-fund-card {
+  background-color: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: all 0.2s ease;
+}
+
+.investor-fund-card:hover {
+  border-color: #CBD5E1;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+.investor-fund-card.recommended {
+  border-color: rgba(0, 0, 255, 0.35);
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFF 100%);
+}
+
+.investor-fund-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.investor-fund-code {
+  font-family: monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748B;
+}
+
+.investor-recommended-badge {
+  font-size: 11px;
+  font-weight: 700;
+  background-color: #EEF4FF;
+  color: #0000FF;
+  border: 1px solid rgba(0, 0, 255, 0.18);
+  padding: 2px 9px;
+  border-radius: 9999px;
+}
+
+.investor-risk-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 9999px;
+}
+
+.investor-risk-pill.risk-bajo {
+  background-color: #DCFCE7;
+  color: #166534;
+}
+
+.investor-risk-pill.risk-medio {
+  background-color: #FEF3C7;
+  color: #92400E;
+}
+
+.investor-risk-pill.risk-alto {
+  background-color: #FEE2E2;
+  color: #991B1B;
+}
+
+.investor-fund-name {
+  font-size: 17px;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0;
+}
+
+.investor-fund-desc {
+  font-size: 13.5px;
+  color: #475569;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.investor-fund-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  padding: 12px;
+  background-color: #F8FAFC;
+  border-radius: 12px;
+  border: 1px solid #F1F5F9;
+}
+
+.investor-fund-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.investor-fund-metrics span {
+  font-size: 11.5px;
+  color: #64748B;
+}
+
+.investor-fund-metrics strong {
+  font-size: 13.5px;
+  color: #0F172A;
+}
+
+.investor-fund-metrics strong.investor-fund-rate {
+  font-size: 16px;
+  color: #0000FF;
+}
+
+.investor-fund-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.investor-statement-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.investor-statement-controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.investor-schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .investor-schedule-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.investor-schedule-card {
+  background-color: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.investor-schedule-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.investor-schedule-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.investor-schedule-amount {
+  font-size: 20px;
+  font-weight: 800;
+  color: #16A34A;
+}
+
+.investor-schedule-fund {
+  font-size: 12.5px;
+  color: #64748B;
+}
+
+.investor-success-circle {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background-color: #DCFCE7;
+  color: #16A34A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+}
+
+/* Lista de notificaciones (Pantalla #11) */
+.investor-notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.investor-notif-item {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background-color: #F8FAFC;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.investor-notif-item.unread {
+  border-color: rgba(0, 0, 255, 0.3);
+  background-color: #EEF4FF;
+}
+
+.investor-notif-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.investor-notif-top strong {
+  font-size: 13.5px;
+  color: #0F172A;
+}
+
+.investor-notif-top span {
+  font-size: 11.5px;
+  color: #64748B;
+  white-space: nowrap;
+}
+
+.investor-notif-item p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.4;
+}
+
+/* Dark Theme Overrides para el Portal Inversionistas */
+.dark-theme .investor-filter-pill {
+  background-color: #18202F !important;
+  border-color: #242D3D !important;
+  color: #94A3B8 !important;
+}
+
+.dark-theme .investor-filter-pill:hover {
+  color: #FFFFFF !important;
+}
+
+.dark-theme .investor-filter-pill.active {
+  background-color: #0000FF !important;
+  border-color: #0000FF !important;
+  color: #FFFFFF !important;
+}
+
+.dark-theme .investor-fund-card,
+.dark-theme .investor-schedule-card {
+  background-color: #161D2B !important;
+  border-color: #242D3D !important;
+}
+
+.dark-theme .investor-fund-card.recommended {
+  background: linear-gradient(180deg, #161D2B 0%, #17233B 100%) !important;
+  border-color: #3B82F6 !important;
+}
+
+.dark-theme .investor-fund-name,
+.dark-theme .investor-fund-metrics strong {
+  color: #FFFFFF !important;
+}
+
+.dark-theme .investor-fund-metrics strong.investor-fund-rate {
+  color: #60A5FA !important;
+}
+
+.dark-theme .investor-fund-desc,
+.dark-theme .investor-fund-metrics span,
+.dark-theme .investor-schedule-date,
+.dark-theme .investor-schedule-fund {
+  color: #94A3B8 !important;
+}
+
+.dark-theme .investor-fund-metrics {
+  background-color: #111622 !important;
+  border-color: #242D3D !important;
+}
+
+.dark-theme .investor-recommended-badge {
+  background-color: rgba(59, 130, 246, 0.2) !important;
+  color: #93C5FD !important;
+  border-color: rgba(59, 130, 246, 0.35) !important;
+}
+
+.dark-theme .investor-notif-item {
+  background-color: #18202F !important;
+  border-color: #242D3D !important;
+}
+
+.dark-theme .investor-notif-item.unread {
+  background-color: #17233B !important;
+  border-color: #3B82F6 !important;
+}
+
+.dark-theme .investor-notif-top strong {
+  color: #FFFFFF !important;
+}
+
+.dark-theme .investor-notif-top span,
+.dark-theme .investor-notif-item p {
+  color: #94A3B8 !important;
+}
+
+/* ========================================================
+   MÉTRICAS DEL PANEL DE OFICINA (ANALISTA / ADMIN)
+   ======================================================== */
+.staff-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 1080px) {
+  .staff-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .staff-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.staff-metric-card {
+  padding: 20px !important;
+  gap: 8px !important;
+}
+
+.staff-metric-value {
+  font-size: 30px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.5px;
+}
+
+.dark-theme .staff-metric-value {
+  color: #FFFFFF !important;
+}
+
+.estado-badge.rechazado {
+  background-color: #FEE2E2;
+  color: #991B1B;
+}
+
+/* ========================================================
+   ESTILOS DEL ESPACIO DE ANALISTA DE CRÉDITO
+   ======================================================== */
+.analyst-success-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background-color: #DCFCE7;
+  color: #166534;
+  border: 1px solid #BBF7D0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.analyst-quick-actions-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+.analyst-filters-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .analyst-filters-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .analyst-filters-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+.analyst-score-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background-color: #EEF4FF;
+  color: #0000FF;
+  border: 1px solid rgba(0, 0, 255, 0.2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.analyst-mora-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.analyst-mora-badge.mora-temprana {
+  background-color: #FEF9C3;
+  color: #854D0E;
+}
+
+.analyst-mora-badge.mora-media {
+  background-color: #FFEDD5;
+  color: #9A3412;
+}
+
+.analyst-mora-badge.mora-riesgo {
+  background-color: #FEE2E2;
+  color: #991B1B;
+}
+
+.analyst-detail-modal-card {
+  max-width: 720px !important;
+  max-height: 92vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.analyst-alerts-box {
+  background-color: #FEF3C7;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 13px;
+}
+
+.analyst-alerts-box ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.analyst-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 640px) {
+  .analyst-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.analyst-detail-block {
+  background-color: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.analyst-detail-block h4 {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.analyst-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.analyst-kv span {
+  color: #64748B;
+}
+
+.analyst-kv strong {
+  color: #0F172A;
+  text-align: right;
+}
+
+.analyst-scoring-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.analyst-score-row {
+  display: grid;
+  grid-template-columns: 165px 1fr 48px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.analyst-score-track {
+  height: 7px;
+  background-color: #E2E8F0;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.analyst-score-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0000FF 0%, #3B82F6 100%);
+  border-radius: 9999px;
+}
+
+.analyst-decision-panel {
+  border-top: 1px solid #E2E8F0;
+  padding-top: 14px;
+}
+
+.analyst-decision-panel h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.analyst-decision-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .analyst-decision-tabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Dark theme overrides para Analista */
+.dark-theme .analyst-detail-block {
+  background-color: #161D2B !important;
+  border-color: #242D3D !important;
+}
+
+.dark-theme .analyst-detail-block h4,
+.dark-theme .analyst-kv strong {
+  color: #FFFFFF !important;
+}
+
+.dark-theme .analyst-kv span {
+  color: #94A3B8 !important;
+}
+
+.dark-theme .analyst-score-track {
+  background-color: #242D3D !important;
+}
+
+.dark-theme .analyst-score-pill {
+  background-color: rgba(59, 130, 246, 0.2) !important;
+  color: #93C5FD !important;
+  border-color: rgba(59, 130, 246, 0.35) !important;
+}
+
+.dark-theme .analyst-decision-panel {
+  border-top-color: #1E2638 !important;
+}
+
+/* =========================================================
+   ADMINISTRATION GOVERNANCE WORKSPACE (#2 - #15)
+   ========================================================= */
+.admin-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.admin-workspace .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #0038ff;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.12s ease;
+}
+
+.admin-workspace .btn-primary:hover:not(:disabled) {
+  background: #002bcc;
+}
+
+.admin-workspace .btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-secondary-sm,
+.btn-danger-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-secondary-sm {
+  background: #F1F5F9;
+  color: #0F172A;
+  border: 1px solid #CBD5E1;
+}
+
+.btn-secondary-sm:hover:not(:disabled) {
+  background: #E2E8F0;
+}
+
+.btn-danger-sm {
+  background: #FEF2F2;
+  color: #B91C1C;
+  border: 1px solid #FECACA;
+}
+
+.btn-danger-sm:hover:not(:disabled) {
+  background: #FEE2E2;
+}
+
+.staff-alert-success {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.staff-alert-error {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #991B1B;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.staff-temp-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: #1E3A8A;
+}
+
+.staff-code-pill {
+  background: #DBEAFE;
+  color: #1E40AF;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+.admin-inline-close {
+  background: transparent;
+  border: none;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  color: inherit;
+}
+
+.admin-top-bar-card {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 22px;
+  border-radius: 16px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+}
+
+.admin-currency-toggle,
+.admin-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.admin-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px !important;
+}
+
+.admin-kpi-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #64748B;
+}
+
+.admin-kpi-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.admin-kpi-sub {
+  font-size: 12px;
+  color: #64748B;
+}
+
+.admin-two-col-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 18px;
+}
+
+.admin-funds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+}
+
+.admin-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.admin-sparkline-wrap {
+  margin-top: 12px;
+  width: 100%;
+}
+
+.admin-sparkline-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.admin-spark-label {
+  font-size: 10px;
+  fill: #64748B;
+  font-weight: 600;
+}
+
+.admin-mini-compare {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #E2E8F0;
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.admin-state-pills {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.admin-state-box {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-state-box span {
+  font-size: 12px;
+  color: #64748B;
+}
+
+.admin-state-box strong {
+  font-size: 18px;
+  color: #0F172A;
+}
+
+.admin-users-strip {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #E2E8F0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.admin-filters-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.admin-filters-bar select,
+.admin-filters-bar input[type="date"] {
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-size: 13px;
+}
+
+.admin-search-box {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  min-width: 240px;
+  flex: 1;
+}
+
+.admin-search-box input {
+  border: none;
+  outline: none;
+  background: transparent;
+  width: 100%;
+  padding: 8px 2px;
+  font-size: 13px;
+  color: #0F172A;
+}
+
+.admin-check-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.admin-actions-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.table-sub {
+  font-size: 12px;
+  color: #64748B;
+  margin-top: 2px;
+}
+
+.admin-row-warning {
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.admin-fund-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.admin-fund-metrics div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.admin-fund-metrics span {
+  color: #64748B;
+  font-size: 11.5px;
+}
+
+.admin-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  overflow: hidden;
+}
+
+.admin-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0038ff, #3B82F6);
+  border-radius: 999px;
+}
+
+.admin-form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.admin-form-grid input,
+.admin-form-grid select,
+.admin-form-grid textarea {
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-size: 13.5px;
+  font-family: inherit;
+}
+
+.admin-two-fields {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.admin-three-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.admin-alerts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-alert-row,
+.admin-alert-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+}
+
+.admin-alert-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-alert-row.resolved,
+.admin-alert-card.resolved {
+  opacity: 0.72;
+}
+
+.admin-alert-action {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.admin-alert-action input {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+}
+
+.admin-workspace .modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 1200;
+}
+
+.admin-workspace .modal-content {
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 22px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.22);
+}
+
+.admin-workspace .admin-modal-md {
+  max-width: 520px;
+}
+
+.admin-workspace .admin-modal-lg {
+  max-width: 780px;
+}
+
+.admin-workspace .modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.admin-workspace .btn-close-modal {
+  background: #F1F5F9;
+  color: #334155;
+  border: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.modal-actions-end {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.admin-audit-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.admin-detail-grid,
+.admin-modal-panels,
+.admin-activity-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.admin-detail-grid p {
+  margin: 4px 0;
+  font-size: 13px;
+}
+
+.admin-subpanel {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-subpanel input {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+}
+
+.admin-simple-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.text-danger {
+  color: #DC2626 !important;
+}
+
+.text-success {
+  color: #059669 !important;
+}
+
+/* --- MODO OSCURO ADMIN --- */
+.dark-theme .admin-top-bar-card,
+.dark-theme .admin-workspace .modal-content,
+.dark-theme .admin-filters-bar select,
+.dark-theme .admin-filters-bar input[type="date"],
+.dark-theme .admin-search-box,
+.dark-theme .admin-form-grid input,
+.dark-theme .admin-form-grid select,
+.dark-theme .admin-form-grid textarea,
+.dark-theme .admin-alert-action input,
+.dark-theme .admin-subpanel input {
+  background: #141A29;
+  color: #E2E8F0;
+  border-color: #232D42;
+}
+
+.dark-theme .admin-search-box input {
+  color: #E2E8F0;
+}
+
+.dark-theme .admin-kpi-value,
+.dark-theme .admin-state-box strong,
+.dark-theme .admin-form-grid label {
+  color: #F1F5F9;
+}
+
+.dark-theme .admin-kpi-label,
+.dark-theme .admin-kpi-sub,
+.dark-theme .admin-state-box span,
+.dark-theme .admin-users-strip,
+.dark-theme .table-sub,
+.dark-theme .admin-fund-metrics span {
+  color: #94A3B8;
+}
+
+.dark-theme .admin-state-box,
+.dark-theme .admin-alert-row,
+.dark-theme .admin-alert-card,
+.dark-theme .admin-subpanel {
+  background: #0F1523;
+  border-color: #232D42;
+}
+
+.dark-theme .admin-mini-compare,
+.dark-theme .admin-users-strip {
+  border-top-color: #232D42;
+}
+
+.dark-theme .admin-progress-track {
+  background: #232D42;
+}
+
+.dark-theme .btn-secondary-sm,
+.dark-theme .admin-workspace .btn-close-modal {
+  background: #1E293B;
+  color: #E2E8F0;
+  border-color: #334155;
+}
+
+.dark-theme .btn-secondary-sm:hover:not(:disabled) {
+  background: #334155;
+}
+
+.dark-theme .btn-danger-sm {
+  background: rgba(220, 38, 38, 0.16);
+  color: #FCA5A5;
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+.dark-theme .staff-alert-success {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #6EE7B7;
+}
+
+.dark-theme .staff-alert-error {
+  background: rgba(220, 38, 38, 0.14);
+  border-color: rgba(220, 38, 38, 0.35);
+  color: #FCA5A5;
+}
+
+.dark-theme .staff-temp-banner,
+.dark-theme .admin-audit-notice {
+  background: rgba(37, 99, 235, 0.16);
+  border-color: rgba(59, 130, 246, 0.35);
+  color: #93C5FD;
+}
+
+@media print {
+  .dashboard-sidebar,
+  .dashboard-header,
+  .dashboard-footer,
+  .admin-subtabs,
+  .admin-filters-bar,
+  .admin-actions-wrap {
+    display: none !important;
+  }
+  .dashboard-main {
+    margin-left: 0 !important;
+    padding: 0 !important;
+  }
+}
+
+

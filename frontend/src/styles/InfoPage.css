@@ -217,3 +217,212 @@
     padding: 32px 18px 48px;
   }
 }
+
+/* ========================================================
+   SIMULADOR DE RENDIMIENTO PÚBLICO (PANTALLA #0)
+   ======================================================== */
+.info-simulator-card {
+  background: linear-gradient(145deg, #F8FAFC 0%, #EFF6FF 100%);
+  border: 1.5px solid #DBEAFE;
+  border-radius: 18px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.info-sim-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0000FF;
+  background-color: #FFFFFF;
+  border: 1px solid rgba(0, 0, 255, 0.16);
+  padding: 4px 12px;
+  border-radius: 9999px;
+  margin-bottom: 10px;
+}
+
+.info-sim-header h2 {
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0 0 6px;
+}
+
+.info-sim-header p {
+  font-size: 14.5px;
+  color: #475569;
+  margin: 0;
+}
+
+.info-sim-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 24px;
+  align-items: stretch;
+}
+
+@media (max-width: 760px) {
+  .info-sim-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.info-sim-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.info-sim-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.info-sim-field label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.info-sim-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.info-sim-min-hint {
+  font-size: 12px;
+  color: #64748B;
+  font-weight: 600;
+}
+
+.info-sim-field select,
+.info-sim-field input[type="number"] {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1.5px solid #CBD5E1;
+  background-color: #FFFFFF;
+  color: #0F172A;
+  font-size: 14.5px;
+  font-weight: 600;
+  outline: none;
+}
+
+.info-sim-field select:focus,
+.info-sim-field input[type="number"]:focus {
+  border-color: #0000FF;
+}
+
+.info-sim-range {
+  width: 100%;
+  accent-color: #0000FF;
+  cursor: pointer;
+}
+
+.info-sim-months {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.info-sim-month-btn {
+  height: 38px;
+  border-radius: 9px;
+  border: 1.5px solid #CBD5E1;
+  background-color: #FFFFFF;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.info-sim-month-btn.active {
+  background-color: #0000FF;
+  border-color: #0000FF;
+  color: #FFFFFF;
+}
+
+.info-sim-results {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.info-sim-res-top {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.info-sim-res-top span {
+  font-size: 12.5px;
+  color: #64748B;
+  font-weight: 600;
+}
+
+.info-sim-res-top strong {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0000FF;
+  letter-spacing: -0.5px;
+}
+
+.info-sim-res-top small {
+  font-size: 12px;
+  color: #64748B;
+}
+
+.info-sim-res-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.info-sim-res-rows > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13.5px;
+  color: #475569;
+}
+
+.info-sim-res-rows strong {
+  color: #0F172A;
+}
+
+.info-sim-res-rows strong.text-green {
+  color: #16A34A;
+}
+
+.info-sim-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  border-radius: 10px;
+  background-color: #0000FF;
+  color: #FFFFFF !important;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.18s ease;
+}
+
+.info-sim-cta-btn:hover {
+  background-color: #0000CC;
+}

@@ -5,7 +5,15 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Usuario } from '../models/Usuario.js';
-import { Perfil } from '../models/Perfil.js';
+import {
+  Perfil,
+  ORIGENES_FONDOS,
+  CAPITALES_ESTIMADOS,
+  EXPERIENCIAS_INVERSION,
+  TOLERANCIAS_RIESGO,
+  HORIZONTES_INVERSION,
+  OBJETIVOS_INVERSION
+} from '../models/Perfil.js';
 import {
   registerFailedLoginAttempt,
   clearFailedLoginAttempts,
@@ -95,8 +103,8 @@ export const login = async (req, res) => {
       });
     }
 
-    // 4. Si el usuario no existe en la base de datos, RECHAZAR acceso y contar fallo por IP
-    if (!userFound) {
+    // 4. Si el usuario no existe o pertenece a personal interno (debe usar el portal staff con 2FA), RECHAZAR
+    if (!userFound || ['admin', 'analista'].includes(userFound.rol)) {
       const attemptInfo = await registerFailedLoginAttempt(req);
       if (attemptInfo.blocked) {
         if (attemptInfo.permanent) {
@@ -176,10 +184,12 @@ export const login = async (req, res) => {
       rol: userFound.rol || 'cliente',
       nombre: nombreCompleto,
       cedula: cedula,
+      rif: perfilFound?.rif || '',
       perfil: userFound.rol === 'inversionista' ? 'Inversionista' : 'Personas',
       correo: perfilFound?.correo_electronico || `${userFound.usuario}@astrobank.com`,
       telefono: perfilFound?.telefono || perfilFound?.numero_telefono || '+58-4123807072',
-      fechaNacimiento: perfilFound?.fecha_nacimiento || '15/12/2005'
+      fechaNacimiento: perfilFound?.fecha_nacimiento || '15/12/2005',
+      datosInversionista: perfilFound?.datos_inversionista || null
     };
 
     const session = createSessionToken({
@@ -206,10 +216,77 @@ export const login = async (req, res) => {
   }
 };
 
+const RISK_LEVEL_MAP = {
+  Conservador: 'Bajo',
+  Moderado: 'Medio',
+  Arriesgado: 'Alto'
+};
+
+const RIF_REGEX = /^[VEJGP]-\d{7,9}(-\d)?$/i;
+
 /**
- * Controlador de Registro Estricto
+ * Valida y normaliza los campos exclusivos del perfil de inversionista.
  */
-export const register = async (req, res) => {
+function buildInvestorProfileData(rawInput, rawRif) {
+  if (!rawInput || typeof rawInput !== 'object') {
+    return { error: 'Faltan los datos financieros y de perfil de inversionista.' };
+  }
+
+  let cleanRif = '';
+  if (typeof rawRif === 'string' && rawRif.trim()) {
+    cleanRif = rawRif.trim().toUpperCase();
+    if (!RIF_REGEX.test(cleanRif)) {
+      return { error: 'El formato del RIF no es válido (ej: V-12345678-9 o J-12345678-9).' };
+    }
+  }
+
+  if (!ORIGENES_FONDOS.includes(rawInput.origen_fondos)) {
+    return { error: 'Selecciona un origen principal de los fondos válido.' };
+  }
+  if (!CAPITALES_ESTIMADOS.includes(rawInput.capital_estimado)) {
+    return { error: 'Selecciona un capital estimado a invertir válido.' };
+  }
+  if (typeof rawInput.es_pep !== 'boolean') {
+    return { error: 'Indica si eres una Persona Expuesta Políticamente (PEP).' };
+  }
+  if (!EXPERIENCIAS_INVERSION.includes(rawInput.experiencia)) {
+    return { error: 'Selecciona tu experiencia previa invirtiendo.' };
+  }
+  if (!TOLERANCIAS_RIESGO.includes(rawInput.tolerancia_riesgo)) {
+    return { error: 'Selecciona tu tolerancia al riesgo.' };
+  }
+  if (!HORIZONTES_INVERSION.includes(rawInput.horizonte_inversion)) {
+    return { error: 'Selecciona el horizonte de inversión deseado.' };
+  }
+  if (!OBJETIVOS_INVERSION.includes(rawInput.objetivo_principal)) {
+    return { error: 'Selecciona tu objetivo principal de inversión.' };
+  }
+  if (rawInput.declaracion_origen_licito !== true) {
+    return { error: 'Debes aceptar la declaración jurada de origen lícito de fondos para continuar.' };
+  }
+
+  return {
+    rif: cleanRif,
+    datos_inversionista: {
+      origen_fondos: rawInput.origen_fondos,
+      capital_estimado: rawInput.capital_estimado,
+      es_pep: rawInput.es_pep,
+      experiencia: rawInput.experiencia,
+      tolerancia_riesgo: rawInput.tolerancia_riesgo,
+      nivel_riesgo_recomendado: RISK_LEVEL_MAP[rawInput.tolerancia_riesgo] || 'Medio',
+      horizonte_inversion: rawInput.horizonte_inversion,
+      objetivo_principal: rawInput.objetivo_principal,
+      declaracion_origen_licito: true,
+      fecha_declaracion: new Date()
+    }
+  };
+}
+
+/**
+ * Núcleo compartido para el registro estricto de cuentas ('cliente' o 'inversionista').
+ * El rol se fija explícitamente en servidor según el endpoint invocado.
+ */
+async function registerAccount(req, res, forcedRole) {
   let usuarioCreadoId = null;
   let storedDocumentPath = null;
 
@@ -277,6 +354,17 @@ export const register = async (req, res) => {
       });
     }
 
+    let investorParsed = null;
+    if (forcedRole === 'inversionista') {
+      investorParsed = buildInvestorProfileData(perfil.datos_inversionista, perfil.rif);
+      if (investorParsed.error) {
+        return res.status(400).json({
+          ok: false,
+          mensaje: investorParsed.error
+        });
+      }
+    }
+
     const existingUser = await Usuario.findOne({ usuario: cleanUser });
     if (existingUser) {
       return res.status(400).json({
@@ -314,8 +402,7 @@ export const register = async (req, res) => {
     // Hashear contraseña con bcrypt
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(usuario.contrasena, salt);
-    // El registro público siempre crea cuentas con rol estándar 'cliente'
-    const rolUsuario = 'cliente';
+    const rolUsuario = forcedRole;
 
     // Guardar en 'usuarios'
     const nuevoUsuario = new Usuario({
@@ -338,7 +425,7 @@ export const register = async (req, res) => {
     const apellidosLimpios = typeof perfil.apellidos === 'string' ? perfil.apellidos.trim() : '';
     const direccionInput = perfil.direccion && typeof perfil.direccion === 'object' ? perfil.direccion : {};
 
-    const nuevoPerfil = new Perfil({
+    const perfilPayload = {
       usuario: cleanUser,
       tipo_documento: perfil.tipo_documento,
       cedula: cleanCedula,
@@ -357,21 +444,34 @@ export const register = async (req, res) => {
         punto_referencia: direccionInput.punto_referencia || ''
       },
       ocupacion: perfil.ocupacion,
-      rango_ingresos: perfil.rango_ingresos,
       operadora: perfil.operadora,
       numero_telefono: perfil.numero_telefono,
       correo_electronico: perfil.correo_electronico,
       tipo_usuario: rolUsuario
-    });
+    };
+
+    if (forcedRole === 'inversionista') {
+      perfilPayload.rif = investorParsed.rif;
+      perfilPayload.datos_inversionista = investorParsed.datos_inversionista;
+    } else {
+      perfilPayload.rango_ingresos = perfil.rango_ingresos;
+    }
+
+    const nuevoPerfil = new Perfil(perfilPayload);
     await nuevoPerfil.save();
 
     return res.status(201).json({
       ok: true,
-      mensaje: 'Cliente registrado exitosamente en Astro Bank.',
+      mensaje: forcedRole === 'inversionista'
+        ? 'Inversionista registrado exitosamente en Astro Bank.'
+        : 'Cliente registrado exitosamente en Astro Bank.',
       usuario: {
         usuario: nuevoUsuario.usuario,
         cedula: nuevoPerfil.cedula,
-        rol: nuevoUsuario.rol
+        rol: nuevoUsuario.rol,
+        ...(forcedRole === 'inversionista'
+          ? { nivel_riesgo_recomendado: investorParsed.datos_inversionista.nivel_riesgo_recomendado }
+          : {})
       }
     });
 
@@ -403,7 +503,89 @@ export const register = async (req, res) => {
     logError('register', error);
     return res.status(500).json({
       ok: false,
-      mensaje: 'Error interno al registrar el cliente.'
+      mensaje: forcedRole === 'inversionista'
+        ? 'Error interno al registrar el inversionista.'
+        : 'Error interno al registrar el cliente.'
     });
   }
+}
+
+/**
+ * Controlador de Registro de Cliente Natural (Banca Personas)
+ */
+export const register = (req, res) => registerAccount(req, res, 'cliente');
+
+/**
+ * Controlador de Registro de Inversionista
+ */
+export const registerInvestor = (req, res) => registerAccount(req, res, 'inversionista');
+
+const DEMO_USERS = {
+  cliente: {
+    usuario: 'demo.persona',
+    rol: 'cliente',
+    nombre: 'Daniel Alejandro Morales',
+    cedula: 'V-24890123',
+    rif: '',
+    perfil: 'Personas',
+    correo: 'daniel.morales@astrobank.com',
+    telefono: '0412-3807072',
+    fechaNacimiento: '1995-08-20',
+    datosInversionista: null,
+    isDemo: true
+  },
+  inversionista: {
+    usuario: 'demo.inversionista',
+    rol: 'inversionista',
+    nombre: 'Mariana Sofía Mendoza',
+    cedula: 'V-19876543',
+    rif: 'V-19876543-0',
+    perfil: 'Inversionista',
+    correo: 'mariana.inversor@astrobank.com',
+    telefono: '0414-5550142',
+    fechaNacimiento: '1990-05-15',
+    datosInversionista: {
+      origen_fondos: 'Ahorros personales',
+      capital_estimado: '$2,000 a $10,000 USD',
+      es_pep: false,
+      experiencia: 'Intermedio',
+      tolerancia_riesgo: 'Moderado',
+      nivel_riesgo_recomendado: 'Medio',
+      horizonte_inversion: 'Mediano plazo (6 a 12 meses)',
+      objetivo_principal: 'Generar ingresos pasivos mensuales',
+      declaracion_origen_licito: true
+    },
+    isDemo: true
+  }
+};
+
+/**
+ * Acceso provisional de desarrollo (deshabilitado completamente en producción).
+ * Permite probar los portales de Banca Personas e Inversionistas sin depender
+ * de usuarios creados previamente en la base de datos.
+ */
+export const demoLogin = (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(404).json({
+      ok: false,
+      mensaje: 'Ruta no encontrada en la API de Astro Bank.'
+    });
+  }
+
+  const tipo = req.body?.tipo === 'inversionista' ? 'inversionista' : 'cliente';
+  const usuarioDemo = DEMO_USERS[tipo];
+
+  const session = createSessionToken({
+    usuario: usuarioDemo.usuario,
+    rol: usuarioDemo.rol
+  }, getClientIp(req));
+  setSessionCookie(res, session.token);
+
+  return res.status(200).json({
+    ok: true,
+    mensaje: `Sesión provisional (${usuarioDemo.perfil}) iniciada.`,
+    usuario: usuarioDemo,
+    expiresAt: session.expiresAt,
+    sessionDurationMs: session.sessionDurationMs
+  });
 };

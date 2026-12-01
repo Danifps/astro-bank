@@ -63,6 +63,23 @@ export default function LoginPage() {
     }
   };
 
+  const handleDemoAccess = async () => {
+    if (loading) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await authService.demoLogin('cliente');
+      if (res.ok && res.usuario) {
+        authService.saveSession(res.usuario, res);
+        navigate('/dashboard');
+      } else {
+        setError(res?.mensaje || 'No se pudo iniciar el acceso provisional.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <AuthLayout visual={<PersonasIllustration />}>
       <div className="auth-form-card">
@@ -155,6 +172,24 @@ export default function LoginPage() {
               </Link>
             </span>
           </div>
+
+          {/* Botón provisional de acceso rápido (Solo desarrollo local) */}
+          {import.meta.env.DEV && (
+            <div className="demo-access-wrapper">
+              <button
+                type="button"
+                className="bank-btn-demo"
+                onClick={handleDemoAccess}
+                disabled={loading}
+              >
+                <span className="demo-badge-pill">Provisional</span>
+                <span>Entrar como Persona Natural (Demo)</span>
+              </button>
+              <span className="demo-credentials-note">
+                Usuario de prueba: <strong>demo.persona</strong> (V-24890123)
+              </span>
+            </div>
+          )}
         </form>
       </div>
     </AuthLayout>

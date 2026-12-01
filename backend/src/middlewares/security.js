@@ -275,12 +275,12 @@ export async function clearFailedLoginAttempts(req) {
   });
 }
 
-export function setSessionCookie(res, token) {
+export function setSessionCookie(res, token, maxAge = SESSION_TTL_MS) {
   res.cookie(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'strict',
-    maxAge: SESSION_TTL_MS,
+    maxAge,
     path: '/api'
   });
 }
@@ -309,9 +309,9 @@ export function requireTrustedOrigin(req, res, next) {
  * Firma y verifica tokens de sesión con expiración estricta de 5 minutos.
  * El token incluye la IP del cliente para prevenir robo y reutilización.
  */
-export function createSessionToken(userPayload, clientIp) {
+export function createSessionToken(userPayload, clientIp, ttlMs = SESSION_TTL_MS) {
   const iat = Date.now();
-  const exp = iat + SESSION_TTL_MS;
+  const exp = iat + ttlMs;
   const payload = {
     ...userPayload,
     iat,
@@ -329,7 +329,7 @@ export function createSessionToken(userPayload, clientIp) {
   return {
     token: `${encodedPayload}.${signature}`,
     expiresAt: exp,
-    sessionDurationMs: SESSION_TTL_MS
+    sessionDurationMs: ttlMs
   };
 }
 
@@ -380,7 +380,7 @@ export function requireActiveSession(req, res, next) {
   const clientIp = getClientIp(req);
   const result = verifySessionToken(token, clientIp);
 
-  if (!result.valid) {
+  if (!result.valid || result.payload?.type === 'staff_2fa') {
     const isIpMismatch = result.reason === 'ip_mismatch';
     return res.status(401).json({
       ok: false,

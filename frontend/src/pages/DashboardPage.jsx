@@ -26,11 +26,19 @@ import {
   Mail,
   Phone,
   Calendar,
-  ArrowLeft
+  ArrowLeft,
+  Wallet,
+  Layers,
+  TrendingUp,
+  BarChart3,
+  Shield,
+  Building2
 } from 'lucide-react';
 import logotipoImg from '../assets/logotipo.png';
 import logoPhotoroomImg from '../assets/logo-Photoroom.png';
 import { authService } from '../services/authService';
+import InvestorDashboard from '../components/InvestorDashboard';
+import { INITIAL_NOTIFICATIONS } from '../data/investorFunds';
 import '../styles/Dashboard.css';
 
 /**
@@ -387,6 +395,9 @@ export default function DashboardPage() {
         expireSession();
         return;
       }
+      if (currentUser.localDemoOnly) {
+        return;
+      }
       const res = await authService.verifySession();
       if (!res.ok) {
         expireSession();
@@ -418,8 +429,48 @@ export default function DashboardPage() {
     return name.charAt(0).toUpperCase();
   };
 
-  // Estado para el modal de Mi información (perfil del usuario)
+  // Estado para el modal de Mi información (perfil del usuario) y pestañas de inversionista
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profileModalTab, setProfileModalTab] = useState('datos'); // 'datos' | 'riesgo' | 'retiro'
+
+  // Notificaciones del sistema (Pantalla #11)
+  const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const unreadNotifCount = notifications.filter((n) => !n.leida).length;
+
+  // Cuenta bancaria de retiro para inversionistas (Pantalla #12 + #9)
+  const [withdrawalAccount, setWithdrawalAccount] = useState(() => {
+    try {
+      const saved = localStorage.getItem('astro_investor_withdrawal_account');
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // ignore
+    }
+    return {
+      banco: '0102 - Banco de Venezuela',
+      tipo: 'Cuenta Corriente',
+      numero: '0102-0412-90-0000123456',
+      titular: currentUser?.nombre || 'Inversionista Astro Bank'
+    };
+  });
+  const [withdrawalSavedMsg, setWithdrawalSavedMsg] = useState(false);
+
+  const isInvestor = currentUser?.rol === 'inversionista' || Boolean(currentUser?.perfil?.includes('Invers'));
+
+  const handleAddNotification = (newNotif) => {
+    setNotifications((prev) => [newNotif, ...prev]);
+  };
+
+  const handleSaveWithdrawalAccount = (e) => {
+    e.preventDefault();
+    try {
+      localStorage.setItem('astro_investor_withdrawal_account', JSON.stringify(withdrawalAccount));
+    } catch {
+      // ignore
+    }
+    setWithdrawalSavedMsg(true);
+    setTimeout(() => setWithdrawalSavedMsg(false), 2000);
+  };
 
   // Tema claro / oscuro con persistencia en localStorage y data-theme en html
   const [theme, setTheme] = useState(() => {
@@ -528,7 +579,7 @@ export default function DashboardPage() {
 
   const handleLogout = () => {
     void authService.logout();
-    navigate('/login');
+    navigate(isInvestor ? '/login-inversionistas' : '/login');
   };
 
   const handleFileChange = (e) => {
@@ -897,65 +948,131 @@ export default function DashboardPage() {
                   </button>
                 </li>
 
-                <li>
-                  <button
-                    type="button"
-                    className={`dashboard-nav-item ${activeNav === 'credito' ? 'active' : ''}`}
-                    title="Crédito"
-                    onClick={() => {
-                      setActiveNav('credito');
-                      setMobileSidebarOpen(false);
-                    }}
-                  >
-                    <CreditCard size={19} className="dashboard-nav-icon" />
-                    <span>Crédito</span>
-                  </button>
-                </li>
+                {isInvestor ? (
+                  <>
+                    <li>
+                      <button
+                        type="button"
+                        className={`dashboard-nav-item ${activeNav === 'billetera' ? 'active' : ''}`}
+                        title="Mi Billetera"
+                        onClick={() => {
+                          setActiveNav('billetera');
+                          setMobileSidebarOpen(false);
+                        }}
+                      >
+                        <Wallet size={19} className="dashboard-nav-icon" />
+                        <span>Mi Billetera</span>
+                      </button>
+                    </li>
 
-                <li>
-                  <button
-                    type="button"
-                    className={`dashboard-nav-item ${activeNav === 'registrar-pago' ? 'active' : ''}`}
-                    title="Registrar Pago"
-                    onClick={() => {
-                      setActiveNav('registrar-pago');
-                      setMobileSidebarOpen(false);
-                    }}
-                  >
-                    <Receipt size={19} className="dashboard-nav-icon" />
-                    <span>Registrar Pago</span>
-                  </button>
-                </li>
+                    <li>
+                      <button
+                        type="button"
+                        className={`dashboard-nav-item ${activeNav === 'fondos' ? 'active' : ''}`}
+                        title="Fondos Disponibles"
+                        onClick={() => {
+                          setActiveNav('fondos');
+                          setMobileSidebarOpen(false);
+                        }}
+                      >
+                        <Layers size={19} className="dashboard-nav-icon" />
+                        <span>Fondos Disponibles</span>
+                      </button>
+                    </li>
 
-                <li>
-                  <button
-                    type="button"
-                    className={`dashboard-nav-item ${activeNav === 'transaccion' ? 'active' : ''}`}
-                    title="Transacción"
-                    onClick={() => {
-                      setActiveNav('transaccion');
-                      setMobileSidebarOpen(false);
-                    }}
-                  >
-                    <ArrowLeftRight size={19} className="dashboard-nav-icon" />
-                    <span>Transacción</span>
-                  </button>
-                </li>
+                    <li>
+                      <button
+                        type="button"
+                        className={`dashboard-nav-item ${activeNav === 'inversiones' ? 'active' : ''}`}
+                        title="Mis Inversiones"
+                        onClick={() => {
+                          setActiveNav('inversiones');
+                          setMobileSidebarOpen(false);
+                        }}
+                      >
+                        <TrendingUp size={19} className="dashboard-nav-icon" />
+                        <span>Mis Inversiones</span>
+                      </button>
+                    </li>
 
-                <li>
-                  <button
-                    type="button"
-                    className={`dashboard-nav-item ${activeNav === 'historial' ? 'active' : ''}`}
-                    title="Historial de Movimientos"
-                    onClick={() => {
-                      setActiveNav('historial');
-                      setMobileSidebarOpen(false);
-                    }}
-                  >
-                    <History size={19} className="dashboard-nav-icon" />
-                    <span>Historial de Movimientos</span>
-                  </button>
-                </li>
+                    <li>
+                      <button
+                        type="button"
+                        className={`dashboard-nav-item ${activeNav === 'rendimientos' ? 'active' : ''}`}
+                        title="Rendimientos y Reportes"
+                        onClick={() => {
+                          setActiveNav('rendimientos');
+                          setMobileSidebarOpen(false);
+                        }}
+                      >
+                        <BarChart3 size={19} className="dashboard-nav-icon" />
+                        <span>Rendimientos</span>
+                      </button>
+                    </li>
+                  </>
+                ) : (
+                  <>
+                    <li>
+                      <button
+                        type="button"
+                        className={`dashboard-nav-item ${activeNav === 'credito' ? 'active' : ''}`}
+                        title="Crédito"
+                        onClick={() => {
+                          setActiveNav('credito');
+                          setMobileSidebarOpen(false);
+                        }}
+                      >
+                        <CreditCard size={19} className="dashboard-nav-icon" />
+                        <span>Crédito</span>
+                      </button>
+                    </li>
+
+                    <li>
+                      <button
+                        type="button"
+                        className={`dashboard-nav-item ${activeNav === 'registrar-pago' ? 'active' : ''}`}
+                        title="Registrar Pago"
+                        onClick={() => {
+                          setActiveNav('registrar-pago');
+                          setMobileSidebarOpen(false);
+                        }}
+                      >
+                        <Receipt size={19} className="dashboard-nav-icon" />
+                        <span>Registrar Pago</span>
+                      </button>
+                    </li>
+
+                    <li>
+                      <button
+                        type="button"
+                        className={`dashboard-nav-item ${activeNav === 'transaccion' ? 'active' : ''}`}
+                        title="Transacción"
+                        onClick={() => {
+                          setActiveNav('transaccion');
+                          setMobileSidebarOpen(false);
+                        }}
+                      >
+                        <ArrowLeftRight size={19} className="dashboard-nav-icon" />
+                        <span>Transacción</span>
+                      </button>
+                    </li>
+
+                    <li>
+                      <button
+                        type="button"
+                        className={`dashboard-nav-item ${activeNav === 'historial' ? 'active' : ''}`}
+                        title="Historial de Movimientos"
+                        onClick={() => {
+                          setActiveNav('historial');
+                          setMobileSidebarOpen(false);
+                        }}
+                      >
+                        <History size={19} className="dashboard-nav-icon" />
+                        <span>Historial de Movimientos</span>
+                      </button>
+                    </li>
+                  </>
+                )}
               </ul>
             </nav>
           </div>
@@ -1030,7 +1147,15 @@ export default function DashboardPage() {
             </button>
 
             <h1 className="dashboard-greeting-title">
-              {activeNav === 'credito'
+              {activeNav === 'billetera'
+                ? 'Mi Billetera'
+                : activeNav === 'fondos'
+                ? 'Fondos Disponibles'
+                : activeNav === 'inversiones'
+                ? 'Mis Inversiones'
+                : activeNav === 'rendimientos'
+                ? 'Rendimientos y Reportes'
+                : activeNav === 'credito'
                 ? 'Crédito'
                 : activeNav === 'registrar-pago'
                 ? 'Registrar Pago'
@@ -1054,22 +1179,35 @@ export default function DashboardPage() {
               {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
             </button>
 
-            {/* Campana de Notificaciones */}
+            {/* Campana de Notificaciones (Pantalla #11) */}
             <button
               type="button"
               className="dashboard-notif-btn"
+              onClick={() => setNotifModalOpen(true)}
               title="Notificaciones"
               aria-label="Notificaciones"
             >
               <Bell size={20} />
-              <span className="dashboard-notif-badge" />
+              {unreadNotifCount > 0 && <span className="dashboard-notif-badge" />}
             </button>
           </div>
         </header>
 
         {/* Contenido del Dashboard */}
         <main className="dashboard-body">
-          {activeNav === 'registrar-pago' ? (
+          {isInvestor ? (
+            <InvestorDashboard
+              currentUser={currentUser}
+              activeNav={activeNav}
+              setActiveNav={setActiveNav}
+              withdrawalAccount={withdrawalAccount}
+              onOpenWithdrawalConfig={() => {
+                setProfileModalTab('retiro');
+                setProfileModalOpen(true);
+              }}
+              onAddNotification={handleAddNotification}
+            />
+          ) : activeNav === 'registrar-pago' ? (
             /* ===================================================
                VISTA DEDICADA: REGISTRAR PAGO (SEGÚN BOCETO)
                =================================================== */
@@ -2654,7 +2792,75 @@ export default function DashboardPage() {
       )}
 
       {/* ===================================================
-          MODAL: MI INFORMACIÓN (PERFIL DEL USUARIO)
+          MODAL #11: NOTIFICACIONES DEL SISTEMA
+         =================================================== */}
+      {notifModalOpen && (
+        <div className="dashboard-modal-overlay">
+          <div className="dashboard-modal-card credit-solicitar-modal-card">
+            <div className="dashboard-modal-header">
+              <div>
+                <h3 className="dashboard-modal-title">Notificaciones</h3>
+                <p style={{ fontSize: 12.5, color: '#64748B', margin: '3px 0 0' }}>
+                  {unreadNotifCount > 0 ? `Tienes ${unreadNotifCount} avisos sin leer` : 'Todas las notificaciones están al día'}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="dashboard-modal-close"
+                onClick={() => setNotifModalOpen(false)}
+                aria-label="Cerrar notificaciones"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="investor-notif-list">
+              {notifications.map((n) => (
+                <button
+                  key={n.id}
+                  type="button"
+                  className={`investor-notif-item ${!n.leida ? 'unread' : ''}`}
+                  onClick={() =>
+                    setNotifications((prev) =>
+                      prev.map((item) => (item.id === n.id ? { ...item, leida: true } : item))
+                    )
+                  }
+                >
+                  <div className="investor-notif-top">
+                    <strong>{n.titulo}</strong>
+                    <span>{n.tiempo}</span>
+                  </div>
+                  <p>{n.mensaje}</p>
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              {unreadNotifCount > 0 && (
+                <button
+                  type="button"
+                  className="bank-btn bank-btn-secondary"
+                  style={{ flex: 1 }}
+                  onClick={() => setNotifications((prev) => prev.map((n) => ({ ...n, leida: true })))}
+                >
+                  Marcar todas como leídas
+                </button>
+              )}
+              <button
+                type="button"
+                className="bank-btn bank-btn-primary"
+                style={{ flex: 1 }}
+                onClick={() => setNotifModalOpen(false)}
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================
+          MODAL #12: MI INFORMACIÓN, PERFIL DE RIESGO Y CUENTA DE RETIRO
          =================================================== */}
       {profileModalOpen && (
         <div className="dashboard-modal-overlay">
@@ -2669,7 +2875,9 @@ export default function DashboardPage() {
               >
                 <ArrowLeft size={22} />
               </button>
-              <h3 className="profile-info-modal-title">Mi información</h3>
+              <h3 className="profile-info-modal-title">
+                {isInvestor ? 'Perfil y Configuración' : 'Mi información'}
+              </h3>
               <button
                 type="button"
                 className="dashboard-modal-close"
@@ -2680,99 +2888,269 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            {/* Avatar central circular con icono de usuario */}
-            <div className="profile-info-avatar-wrap">
-              <div className="profile-info-avatar-circle">
-                <User size={46} strokeWidth={1.75} />
+            {/* Pestañas internas para Inversionistas: Datos | Perfil de Riesgo | Cuenta de Retiro */}
+            {isInvestor && (
+              <div className="credit-plazo-pills-row" style={{ marginBottom: 4 }}>
+                <button
+                  type="button"
+                  className={`credit-plazo-pill ${profileModalTab === 'datos' ? 'active' : ''}`}
+                  onClick={() => setProfileModalTab('datos')}
+                >
+                  Datos
+                </button>
+                <button
+                  type="button"
+                  className={`credit-plazo-pill ${profileModalTab === 'riesgo' ? 'active' : ''}`}
+                  onClick={() => setProfileModalTab('riesgo')}
+                >
+                  Perfil de Riesgo
+                </button>
+                <button
+                  type="button"
+                  className={`credit-plazo-pill ${profileModalTab === 'retiro' ? 'active' : ''}`}
+                  onClick={() => setProfileModalTab('retiro')}
+                >
+                  Cuenta de Retiro
+                </button>
               </div>
-            </div>
+            )}
 
-            {/* Lista de campos según diseño exacto (Nombre, Cédula, Correo, Usuario, Teléfono, Fecha de Nacimiento) */}
-            <div className="profile-info-fields-list">
-              {/* 1. Nombre */}
-              <div className="profile-info-field-row">
-                <div className="profile-info-field-iconbox">
-                  <User size={20} />
+            {(!isInvestor || profileModalTab === 'datos') && (
+              <>
+                <div className="profile-info-avatar-wrap">
+                  <div className="profile-info-avatar-circle">
+                    <User size={46} strokeWidth={1.75} />
+                  </div>
                 </div>
-                <div className="profile-info-field-text">
-                  <span className="profile-info-field-label">Nombre</span>
-                  <strong className="profile-info-field-value">
-                    {currentUser?.nombre || 'ENYERBERT DANIEL MORALES RAMIREZ'}
-                  </strong>
-                </div>
-              </div>
 
-              {/* 2. Documento de identidad */}
-              <div className="profile-info-field-row">
-                <div className="profile-info-field-iconbox">
-                  <FileText size={20} />
-                </div>
-                <div className="profile-info-field-text">
-                  <span className="profile-info-field-label">Documento de identidad</span>
-                  <strong className="profile-info-field-value">
-                    {currentUser?.cedula
-                      ? (currentUser.cedula.includes(' - ')
-                          ? currentUser.cedula
-                          : currentUser.cedula.includes('-')
-                          ? currentUser.cedula.replace('-', ' - ')
-                          : `V - ${currentUser.cedula}`)
-                      : 'V - 31.154.011'}
-                  </strong>
-                </div>
-              </div>
+                <div className="profile-info-fields-list">
+                  <div className="profile-info-field-row">
+                    <div className="profile-info-field-iconbox">
+                      <User size={20} />
+                    </div>
+                    <div className="profile-info-field-text">
+                      <span className="profile-info-field-label">Nombre</span>
+                      <strong className="profile-info-field-value">
+                        {currentUser?.nombre || 'ENYERBERT DANIEL MORALES RAMIREZ'}
+                      </strong>
+                    </div>
+                  </div>
 
-              {/* 3. Correo */}
-              <div className="profile-info-field-row">
-                <div className="profile-info-field-iconbox">
-                  <Mail size={20} />
-                </div>
-                <div className="profile-info-field-text">
-                  <span className="profile-info-field-label">Correo</span>
-                  <strong className="profile-info-field-value">
-                    {currentUser?.correo || 'enyerbertban@gmail.com'}
-                  </strong>
-                </div>
-              </div>
+                  <div className="profile-info-field-row">
+                    <div className="profile-info-field-iconbox">
+                      <FileText size={20} />
+                    </div>
+                    <div className="profile-info-field-text">
+                      <span className="profile-info-field-label">Documento de identidad</span>
+                      <strong className="profile-info-field-value">
+                        {currentUser?.cedula
+                          ? (currentUser.cedula.includes(' - ')
+                              ? currentUser.cedula
+                              : currentUser.cedula.includes('-')
+                              ? currentUser.cedula.replace('-', ' - ')
+                              : `V - ${currentUser.cedula}`)
+                          : 'V - 31.154.011'}
+                      </strong>
+                    </div>
+                  </div>
 
-              {/* 4. Usuario */}
-              <div className="profile-info-field-row">
-                <div className="profile-info-field-iconbox">
-                  <User size={20} />
-                </div>
-                <div className="profile-info-field-text">
-                  <span className="profile-info-field-label">Usuario</span>
-                  <strong className="profile-info-field-value">
-                    {currentUser?.usuario || 'enyerbertban@gmail.com'}
-                  </strong>
-                </div>
-              </div>
+                  {isInvestor && currentUser?.rif && (
+                    <div className="profile-info-field-row">
+                      <div className="profile-info-field-iconbox">
+                        <FileText size={20} />
+                      </div>
+                      <div className="profile-info-field-text">
+                        <span className="profile-info-field-label">RIF</span>
+                        <strong className="profile-info-field-value">{currentUser.rif}</strong>
+                      </div>
+                    </div>
+                  )}
 
-              {/* 5. Teléfono */}
-              <div className="profile-info-field-row">
-                <div className="profile-info-field-iconbox">
-                  <Phone size={20} />
-                </div>
-                <div className="profile-info-field-text">
-                  <span className="profile-info-field-label">Teléfono</span>
-                  <strong className="profile-info-field-value">
-                    {currentUser?.telefono || '+58-4123807072'}
-                  </strong>
-                </div>
-              </div>
+                  <div className="profile-info-field-row">
+                    <div className="profile-info-field-iconbox">
+                      <Mail size={20} />
+                    </div>
+                    <div className="profile-info-field-text">
+                      <span className="profile-info-field-label">Correo</span>
+                      <strong className="profile-info-field-value">
+                        {currentUser?.correo || 'enyerbertban@gmail.com'}
+                      </strong>
+                    </div>
+                  </div>
 
-              {/* 6. Fecha de nacimiento */}
-              <div className="profile-info-field-row">
-                <div className="profile-info-field-iconbox">
-                  <Calendar size={20} />
+                  <div className="profile-info-field-row">
+                    <div className="profile-info-field-iconbox">
+                      <User size={20} />
+                    </div>
+                    <div className="profile-info-field-text">
+                      <span className="profile-info-field-label">Usuario</span>
+                      <strong className="profile-info-field-value">
+                        {currentUser?.usuario || 'enyerbertban@gmail.com'}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="profile-info-field-row">
+                    <div className="profile-info-field-iconbox">
+                      <Phone size={20} />
+                    </div>
+                    <div className="profile-info-field-text">
+                      <span className="profile-info-field-label">Teléfono</span>
+                      <strong className="profile-info-field-value">
+                        {currentUser?.telefono || '+58-4123807072'}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="profile-info-field-row">
+                    <div className="profile-info-field-iconbox">
+                      <Calendar size={20} />
+                    </div>
+                    <div className="profile-info-field-text">
+                      <span className="profile-info-field-label">Fecha de nacimiento</span>
+                      <strong className="profile-info-field-value">
+                        {currentUser?.fechaNacimiento || '15/12/2005'}
+                      </strong>
+                    </div>
+                  </div>
                 </div>
-                <div className="profile-info-field-text">
-                  <span className="profile-info-field-label">Fecha de nacimiento</span>
-                  <strong className="profile-info-field-value">
-                    {currentUser?.fechaNacimiento || '15/12/2005'}
-                  </strong>
+              </>
+            )}
+
+            {isInvestor && profileModalTab === 'riesgo' && (
+              <div className="profile-info-fields-list" style={{ marginTop: 8 }}>
+                <div className="profile-info-field-row">
+                  <div className="profile-info-field-iconbox">
+                    <Shield size={20} />
+                  </div>
+                  <div className="profile-info-field-text">
+                    <span className="profile-info-field-label">Tolerancia al riesgo</span>
+                    <strong className="profile-info-field-value">
+                      {currentUser?.datosInversionista?.tolerancia_riesgo || 'Moderado'} (Riesgo{' '}
+                      {currentUser?.datosInversionista?.nivel_riesgo_recomendado || 'Medio'})
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="profile-info-field-row">
+                  <div className="profile-info-field-iconbox">
+                    <TrendingUp size={20} />
+                  </div>
+                  <div className="profile-info-field-text">
+                    <span className="profile-info-field-label">Experiencia previa</span>
+                    <strong className="profile-info-field-value">
+                      {currentUser?.datosInversionista?.experiencia || 'Intermedio'}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="profile-info-field-row">
+                  <div className="profile-info-field-iconbox">
+                    <Clock size={20} />
+                  </div>
+                  <div className="profile-info-field-text">
+                    <span className="profile-info-field-label">Horizonte de inversión</span>
+                    <strong className="profile-info-field-value">
+                      {currentUser?.datosInversionista?.horizonte_inversion || 'Mediano plazo (6 a 12 meses)'}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="profile-info-field-row">
+                  <div className="profile-info-field-iconbox">
+                    <CheckCircle size={20} />
+                  </div>
+                  <div className="profile-info-field-text">
+                    <span className="profile-info-field-label">Objetivo principal</span>
+                    <strong className="profile-info-field-value">
+                      {currentUser?.datosInversionista?.objetivo_principal || 'Generar ingresos pasivos mensuales'}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="profile-info-field-row">
+                  <div className="profile-info-field-iconbox">
+                    <Wallet size={20} />
+                  </div>
+                  <div className="profile-info-field-text">
+                    <span className="profile-info-field-label">Origen y capital estimado</span>
+                    <strong className="profile-info-field-value">
+                      {currentUser?.datosInversionista?.origen_fondos || 'Ahorros personales'} •{' '}
+                      {currentUser?.datosInversionista?.capital_estimado || '$2,000 a $10,000 USD'}
+                    </strong>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
+
+            {isInvestor && profileModalTab === 'retiro' && (
+              <form onSubmit={handleSaveWithdrawalAccount} style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 8 }}>
+                <div>
+                  <label className="bank-label" htmlFor="wBanco">Banco receptor</label>
+                  <select
+                    id="wBanco"
+                    className="bank-select"
+                    value={withdrawalAccount.banco}
+                    onChange={(e) => setWithdrawalAccount((prev) => ({ ...prev, banco: e.target.value }))}
+                  >
+                    <option value="0102 - Banco de Venezuela">0102 - Banco de Venezuela</option>
+                    <option value="0108 - BBVA Provincial">0108 - BBVA Provincial</option>
+                    <option value="0134 - Banesco">0134 - Banesco</option>
+                    <option value="0105 - Banco Mercantil">0105 - Banco Mercantil</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="bank-label" htmlFor="wTipo">Tipo de cuenta</label>
+                  <select
+                    id="wTipo"
+                    className="bank-select"
+                    value={withdrawalAccount.tipo}
+                    onChange={(e) => setWithdrawalAccount((prev) => ({ ...prev, tipo: e.target.value }))}
+                  >
+                    <option value="Cuenta Corriente">Cuenta Corriente</option>
+                    <option value="Cuenta de Ahorros">Cuenta de Ahorros</option>
+                    <option value="Pagomóvil">Pagomóvil</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="bank-label" htmlFor="wNumero">Número de cuenta o teléfono</label>
+                  <input
+                    id="wNumero"
+                    type="text"
+                    className="bank-input"
+                    required
+                    value={withdrawalAccount.numero}
+                    onChange={(e) => setWithdrawalAccount((prev) => ({ ...prev, numero: e.target.value }))}
+                  />
+                </div>
+
+                <div>
+                  <label className="bank-label" htmlFor="wTitular">Titular</label>
+                  <input
+                    id="wTitular"
+                    type="text"
+                    className="bank-input"
+                    required
+                    value={withdrawalAccount.titular}
+                    onChange={(e) => setWithdrawalAccount((prev) => ({ ...prev, titular: e.target.value }))}
+                  />
+                </div>
+
+                {withdrawalSavedMsg && (
+                  <div style={{ fontSize: 13, fontWeight: 600, color: '#16A34A', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <CheckCircle size={16} />
+                    <span>Cuenta de retiro guardada correctamente.</span>
+                  </div>
+                )}
+
+                <button type="submit" className="bank-btn bank-btn-primary" style={{ width: '100%' }}>
+                  <Building2 size={16} />
+                  <span>Guardar Cuenta de Retiro</span>
+                </button>
+              </form>
+            )}
 
             {/* Alternador de tema Claro / Oscuro integrado */}
             <div className="profile-theme-toggle-row">

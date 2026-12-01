@@ -66,10 +66,16 @@ export default function Navbar() {
                 </Link>
               )}
 
-              {/* Botón para quienes aún no son clientes */}
-              <Link to="/registro" className="btn-hazte-cliente">
-                Hazte Cliente
-              </Link>
+              {/* Botón para quienes aún no son clientes / inversionistas */}
+              {location.pathname === '/login-inversionistas' ? (
+                <Link to="/registro-inversionistas" className="btn-hazte-cliente">
+                  Hazte Inversionista
+                </Link>
+              ) : (
+                <Link to="/registro" className="btn-hazte-cliente">
+                  Hazte Cliente
+                </Link>
+              )}
             </>
           )}
 
@@ -248,13 +254,23 @@ export default function Navbar() {
                   </Link>
                 )}
 
-                <Link
-                  to="/registro"
-                  className="btn-hazte-cliente"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  Hazte Cliente
-                </Link>
+                {location.pathname === '/login-inversionistas' ? (
+                  <Link
+                    to="/registro-inversionistas"
+                    className="btn-hazte-cliente"
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    Hazte Inversionista
+                  </Link>
+                ) : (
+                  <Link
+                    to="/registro"
+                    className="btn-hazte-cliente"
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    Hazte Cliente
+                  </Link>
+                )}
               </>
             )}
 

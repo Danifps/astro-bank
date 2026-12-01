@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import { connectDB } from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import staffRoutes from './routes/staffRoutes.js';
 import {
   securityHeaders,
   createCorsMiddleware,
@@ -70,6 +71,7 @@ const authLimiter = createRateLimiter({
 app.use('/api', apiLimiter);
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/v1/auth', authLimiter, authRoutes);
+app.use('/api/staff', authLimiter, staffRoutes);
 app.use('/api/admin', adminRoutes);
 
 // Verificación de salud del servicio y la base de datos

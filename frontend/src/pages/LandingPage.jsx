@@ -10,7 +10,7 @@ import BackgroundMusicMute from '../components/BackgroundMusicMute';
 import { useBackgroundMusic } from '../hooks/useBackgroundMusic';
 
 export default function LandingPage() {
-  const { muted, toggleMute } = useBackgroundMusic();
+  const { muted, isPlaying, needsInteraction, toggleMute } = useBackgroundMusic();
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
@@ -41,8 +41,13 @@ export default function LandingPage() {
       {/* 3. Footer Corporativo */}
       <Footer />
 
-      {/* Botón superdiscreto para mutear la música corporativa de fondo */}
-      <BackgroundMusicMute muted={muted} toggleMute={toggleMute} />
+      {/* Botón discreto para activar o mutear la música corporativa de fondo */}
+      <BackgroundMusicMute
+        muted={muted}
+        isPlaying={isPlaying}
+        needsInteraction={needsInteraction}
+        toggleMute={toggleMute}
+      />
     </div>
   );
 }
