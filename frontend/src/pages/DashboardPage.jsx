@@ -32,13 +32,25 @@ import {
   TrendingUp,
   BarChart3,
   Shield,
-  Building2
+  Building2,
+  DollarSign,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import logotipoImg from '../assets/logotipo.png';
 import logoPhotoroomImg from '../assets/logo-Photoroom.png';
 import { authService } from '../services/authService';
 import InvestorDashboard from '../components/InvestorDashboard';
+import TiltedCard from '../components/TiltedCard';
+import AstroCreditCard from '../components/AstroCreditCard';
 import { INITIAL_NOTIFICATIONS } from '../data/investorFunds';
+import {
+  getInitialCurrency,
+  saveCurrencyPreference,
+  formatBsText,
+  getCachedBcvRate,
+  fetchLiveBcvRate
+} from '../utils/currencyFormat';
 import '../styles/Dashboard.css';
 
 /**
@@ -62,7 +74,7 @@ const getTimeGreeting = () => {
  * Mini gráfica financiera de evolución de saldo / uso de crédito
  * ubicada en el espacio en blanco de la tarjeta "Mi Crédito Activo" por encima de la barra de progreso.
  */
-function CreditSparkline({ tab = 'general' }) {
+function CreditSparkline({ tab = 'general', currency = 'BS', rate }) {
   const [hoveredIndex, setHoveredIndex] = useState(null);
 
   const months = ['Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov'];
@@ -181,7 +193,13 @@ function CreditSparkline({ tab = 'general' }) {
             }}
           >
             <span>{points[hoveredIndex].m}: </span>
-            <strong>Bs {points[hoveredIndex].v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+            <strong>
+              {formatBsText(
+                `Bs ${points[hoveredIndex].v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                currency,
+                rate
+              )}
+            </strong>
           </div>
         )}
       </div>
@@ -382,19 +400,7 @@ export default function DashboardPage() {
       navigate('/login?expired=1', { replace: true });
     };
 
-    const remainingMs = Math.max(0, currentUser.expiresAt - Date.now());
-    if (remainingMs === 0) {
-      expireSession();
-      return undefined;
-    }
-
-    const expiryTimer = setTimeout(expireSession, remainingMs);
-
     const checkSession = async () => {
-      if (Date.now() >= currentUser.expiresAt) {
-        expireSession();
-        return;
-      }
       if (currentUser.localDemoOnly) {
         return;
       }
@@ -413,7 +419,6 @@ export default function DashboardPage() {
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
-      clearTimeout(expiryTimer);
       clearInterval(pollInterval);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
@@ -431,7 +436,7 @@ export default function DashboardPage() {
 
   // Estado para el modal de Mi información (perfil del usuario) y pestañas de inversionista
   const [profileModalOpen, setProfileModalOpen] = useState(false);
-  const [profileModalTab, setProfileModalTab] = useState('datos'); // 'datos' | 'riesgo' | 'retiro'
+  const [profileModalTab, setProfileModalTab] = useState('datos'); // 'datos' | 'retiro'
 
   // Notificaciones del sistema (Pantalla #11)
   const [notifModalOpen, setNotifModalOpen] = useState(false);
@@ -493,6 +498,39 @@ export default function DashboardPage() {
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
+
+  const [currency, setCurrency] = useState(getInitialCurrency);
+  const [bcvRate, setBcvRate] = useState(getCachedBcvRate);
+  const [bcvLoading, setBcvLoading] = useState(false);
+
+  const refreshBcvRate = async () => {
+    setBcvLoading(true);
+    const live = await fetchLiveBcvRate();
+    setBcvRate(live);
+    setBcvLoading(false);
+  };
+
+  useEffect(() => {
+    let active = true;
+    fetchLiveBcvRate().then((live) => {
+      if (active) setBcvRate(live);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const toggleCurrency = () => {
+    setCurrency((prev) => {
+      const next = prev === 'USD' ? 'BS' : 'USD';
+      saveCurrencyPreference(next);
+      return next;
+    });
+  };
+
+  // Estado para el apartado de Tarjetas (Persona Natural)
+  const [cardsFilter, setCardsFilter] = useState('todas'); // 'todas' | 'general' | 'financiamiento'
+  const [revealedCards, setRevealedCards] = useState({});
 
   // Estados de solicitudes de crédito
   const [creditList, setCreditList] = useState(INITIAL_CREDIT_REQUESTS);
@@ -615,7 +653,6 @@ export default function DashboardPage() {
 
     let metodoTexto = 'Pagomóvil';
     if (metodoPago === 'transferencia') metodoTexto = 'Transferencia Bancaria';
-    if (metodoPago === 'debito') metodoTexto = 'Débito en Cuenta Corriente';
 
     setVoucherData({
       comprobante: random11Digits,
@@ -969,14 +1006,14 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         className={`dashboard-nav-item ${activeNav === 'fondos' ? 'active' : ''}`}
-                        title="Fondos Disponibles"
+                        title="Invertir Fondos"
                         onClick={() => {
                           setActiveNav('fondos');
                           setMobileSidebarOpen(false);
                         }}
                       >
                         <Layers size={19} className="dashboard-nav-icon" />
-                        <span>Fondos Disponibles</span>
+                        <span>Invertir Fondos</span>
                       </button>
                     </li>
 
@@ -984,14 +1021,14 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         className={`dashboard-nav-item ${activeNav === 'inversiones' ? 'active' : ''}`}
-                        title="Mis Inversiones"
+                        title="Historial de Inversiones"
                         onClick={() => {
                           setActiveNav('inversiones');
                           setMobileSidebarOpen(false);
                         }}
                       >
                         <TrendingUp size={19} className="dashboard-nav-icon" />
-                        <span>Mis Inversiones</span>
+                        <span>Historial de Inversiones</span>
                       </button>
                     </li>
 
@@ -1024,6 +1061,21 @@ export default function DashboardPage() {
                       >
                         <CreditCard size={19} className="dashboard-nav-icon" />
                         <span>Crédito</span>
+                      </button>
+                    </li>
+
+                    <li>
+                      <button
+                        type="button"
+                        className={`dashboard-nav-item ${activeNav === 'tarjetas' ? 'active' : ''}`}
+                        title="Tarjetas"
+                        onClick={() => {
+                          setActiveNav('tarjetas');
+                          setMobileSidebarOpen(false);
+                        }}
+                      >
+                        <Wallet size={19} className="dashboard-nav-icon" />
+                        <span>Tarjetas</span>
                       </button>
                     </li>
 
@@ -1150,13 +1202,15 @@ export default function DashboardPage() {
               {activeNav === 'billetera'
                 ? 'Mi Billetera'
                 : activeNav === 'fondos'
-                ? 'Fondos Disponibles'
+                ? 'Invertir Fondos'
                 : activeNav === 'inversiones'
-                ? 'Mis Inversiones'
+                ? 'Historial de Inversiones'
                 : activeNav === 'rendimientos'
-                ? 'Rendimientos y Reportes'
+                ? 'Rendimientos'
                 : activeNav === 'credito'
                 ? 'Crédito'
+                : activeNav === 'tarjetas'
+                ? 'Mis Tarjetas'
                 : activeNav === 'registrar-pago'
                 ? 'Registrar Pago'
                 : activeNav === 'transaccion'
@@ -1168,6 +1222,25 @@ export default function DashboardPage() {
           </div>
 
           <div className="dashboard-header-right">
+            {/* Botón para cambiar moneda (USD / Bolívares) */}
+            <button
+              type="button"
+              className="dashboard-theme-toggle-btn"
+              onClick={toggleCurrency}
+              title={
+                currency === 'USD'
+                  ? 'Mostrando en Dólares (USD) • Cambiar a Bolívares (Bs)'
+                  : 'Mostrando en Bolívares (Bs) • Cambiar a Dólares (USD)'
+              }
+              aria-label={currency === 'USD' ? 'Cambiar moneda a Bolívares' : 'Cambiar moneda a Dólares'}
+            >
+              {currency === 'USD' ? (
+                <DollarSign size={19} />
+              ) : (
+                <span style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: '-0.3px' }}>Bs</span>
+              )}
+            </button>
+
             {/* Botón para cambiar tema a Claro / Oscuro */}
             <button
               type="button"
@@ -1200,6 +1273,8 @@ export default function DashboardPage() {
               currentUser={currentUser}
               activeNav={activeNav}
               setActiveNav={setActiveNav}
+              currency={currency}
+              exchangeRate={bcvRate.promedio}
               withdrawalAccount={withdrawalAccount}
               onOpenWithdrawalConfig={() => {
                 setProfileModalTab('retiro');
@@ -1312,7 +1387,7 @@ export default function DashboardPage() {
                       <span>{selectedCuota.fechaCorte}</span>
                       <span>{selectedCuota.tipo}</span>
                       <span>{selectedCuota.cuotas}</span>
-                      <span style={{ fontWeight: 800, color: '#0F172A' }}>{selectedCuota.montoPagar}</span>
+                      <span style={{ fontWeight: 800 }}>{formatBsText(selectedCuota.montoPagar, currency, bcvRate.promedio)}</span>
                       <ChevronDown
                         size={18}
                         style={{
@@ -1339,7 +1414,7 @@ export default function DashboardPage() {
                             <span>{item.fechaCorte}</span>
                             <span>{item.tipo}</span>
                             <span>{item.cuotas}</span>
-                            <span style={{ fontWeight: 800 }}>{item.montoPagar}</span>
+                            <span style={{ fontWeight: 800 }}>{formatBsText(item.montoPagar, currency, bcvRate.promedio)}</span>
                             <span style={{ display: 'flex', justifyContent: 'center' }}>
                               {selectedCuota.solicitud === item.solicitud ? <Check size={16} color="#0000FF" /> : null}
                             </span>
@@ -1362,11 +1437,10 @@ export default function DashboardPage() {
                       >
                         <option value="pagomovil">Pagomóvil</option>
                         <option value="transferencia">Transferencia Bancaria</option>
-                        <option value="debito">Débito en Cuenta Corriente</option>
                       </select>
                       <ChevronDown
                         size={20}
-                        style={{ position: 'absolute', right: 18, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: '#0F172A' }}
+                        style={{ position: 'absolute', right: 18, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'currentColor' }}
                       />
                     </div>
                   </div>
@@ -1497,6 +1571,183 @@ export default function DashboardPage() {
                 </div>
               )}
             </div>
+          ) : activeNav === 'tarjetas' ? (
+            /* ===================================================
+               VISTA DEDICADA: TARJETAS DE CRÉDITO (GENERAL Y FINANCIAMIENTO)
+               =================================================== */
+            (() => {
+              const cardHolderName = (currentUser?.nombre || 'DANIEL ALEJANDRO').toUpperCase();
+              const generalCredit = creditList.find(
+                (c) => c.tipo === 'Línea General' || c.tipo === 'General'
+              );
+              const finCredit = creditList.find((c) => c.tipo === 'Financiamiento');
+
+              const userCards = [
+                ...(generalCredit
+                  ? [
+                      {
+                        id: 'card-general',
+                        variant: 'general',
+                        tipo: 'Línea General',
+                        creditLabel: '',
+                        title: 'Tarjeta Astro Crédito General',
+                        subtitle: 'Línea rotativa para consumos y compras diarias',
+                        maskedNumber: '4532  8810  ••••  4921',
+                        fullNumber: '4532  8810  3904  4921',
+                        expiryDate: '08/29',
+                        disponible: formatBsText('Bs 243.234,32', currency, bcvRate.promedio),
+                        cuotaInfo: formatBsText(generalCredit.montoPagar, currency, bcvRate.promedio),
+                        cuotasProgreso:
+                          generalCredit.cuotas && generalCredit.cuotas !== '-'
+                            ? generalCredit.cuotas
+                            : 'Rotativa',
+                        estado: 'Activa'
+                      }
+                    ]
+                  : []),
+                ...(finCredit
+                  ? [
+                      {
+                        id: 'card-financiamiento',
+                        variant: 'financiamiento',
+                        tipo: 'Financiamiento',
+                        creditLabel: 'FINANCIAMIENTO',
+                        title: 'Tarjeta Astro Financiamiento',
+                        subtitle: 'Línea especial para equipos, bienes y proyectos',
+                        maskedNumber: '5419  7204  ••••  8310',
+                        fullNumber: '5419  7204  6152  8310',
+                        expiryDate: '11/29',
+                        disponible: formatBsText('Bs 1.006.698,32', currency, bcvRate.promedio),
+                        cuotaInfo: formatBsText(finCredit.montoPagar, currency, bcvRate.promedio),
+                        cuotasProgreso: finCredit.cuotasProgreso || '0/12',
+                        estado: 'Activa'
+                      }
+                    ]
+                  : [])
+              ];
+
+              const visibleCards =
+                cardsFilter === 'todas'
+                  ? userCards
+                  : userCards.filter((c) =>
+                      cardsFilter === 'general' ? c.variant === 'general' : c.variant === 'financiamiento'
+                    );
+
+              return (
+                <div className="credito-view-container">
+                  <div className="credito-main-card">
+                    <div className="investor-section-header">
+                      <div>
+                        <h2 className="credito-hero-title">Mis Tarjetas Astro Bank</h2>
+                        <p className="credito-hero-subtitle" style={{ marginBottom: 0 }}>
+                          Visualiza tus tarjetas asociadas a tu línea de Crédito General y Crédito de Financiamiento.
+                        </p>
+                      </div>
+
+                      <div className="investor-filter-pills" role="tablist" aria-label="Filtrar tarjetas por tipo">
+                        {[
+                          { id: 'todas', label: 'Todas' },
+                          { id: 'general', label: 'Crédito General' },
+                          { id: 'financiamiento', label: 'Financiamiento' }
+                        ].map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            className={`investor-filter-pill ${cardsFilter === tab.id ? 'active' : ''}`}
+                            onClick={() => setCardsFilter(tab.id)}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+                        gap: 24,
+                        marginTop: 22
+                      }}
+                    >
+                      {visibleCards.map((card) => {
+                        const isRevealed = Boolean(revealedCards[card.id]);
+                        return (
+                          <div
+                            key={card.id}
+                            className="investor-proj-card"
+                            style={{
+                              padding: 22,
+                              borderRadius: 18,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 18
+                            }}
+                          >
+                            <div>
+                              <h3 className="credito-section-title" style={{ fontSize: 17.5, margin: '0 0 4px' }}>
+                                {card.title}
+                              </h3>
+                              <p style={{ fontSize: 12.5, color: '#64748B', margin: 0 }}>{card.subtitle}</p>
+                            </div>
+
+                            <TiltedCard
+                              rotateAmplitude={10}
+                              scaleOnHover={1.03}
+                              glareOpacity={0.35}
+                            >
+                              <AstroCreditCard
+                                cardNumber={isRevealed ? card.fullNumber : card.maskedNumber}
+                                cardHolder={cardHolderName}
+                                expiryDate={card.expiryDate}
+                                variant={card.variant}
+                                creditLabel={card.creditLabel}
+                              />
+                            </TiltedCard>
+
+                            <div className="credit-calc-summary-card" style={{ gap: 10 }}>
+                              <div className="credit-calc-summary-grid">
+                                <div className="credit-calc-item">
+                                  <span className="credit-calc-lbl">Línea disponible</span>
+                                  <span className="credit-calc-val">{card.disponible}</span>
+                                </div>
+                                <div className="credit-calc-item">
+                                  <span className="credit-calc-lbl">Próxima cuota ({card.cuotasProgreso})</span>
+                                  <span className="credit-calc-val">{card.cuotaInfo}</span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: 10 }}>
+                              <button
+                                type="button"
+                                className="bank-btn bank-btn-secondary"
+                                style={{ flex: 1 }}
+                                onClick={() =>
+                                  setRevealedCards((prev) => ({ ...prev, [card.id]: !prev[card.id] }))
+                                }
+                              >
+                                {isRevealed ? <EyeOff size={16} /> : <Eye size={16} />}
+                                <span>{isRevealed ? 'Ocultar número' : 'Ver número'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="bank-btn bank-btn-primary"
+                                style={{ flex: 1 }}
+                                onClick={() => setActiveNav('credito')}
+                              >
+                                <CreditCard size={16} />
+                                <span>Ver crédito</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()
           ) : activeNav === 'credito' ? (
             /* ===================================================
                VISTA DEDICADA: PANTALLA DE CRÉDITO (SEGÚN BOCETO)
@@ -1514,12 +1765,12 @@ export default function DashboardPage() {
                     <div className="credito-lines-group">
                       <div className="credito-line-item">
                         <span className="credito-line-label">Línea general disponible:</span>
-                        <div className="credito-line-amount">Bs 243.234,32</div>
+                        <div className="credito-line-amount">{formatBsText('Bs 243.234,32', currency)}</div>
                       </div>
 
                       <div className="credito-line-item">
                         <span className="credito-line-label">Línea financiamiento disponible:</span>
-                        <div className="credito-line-amount">Bs 1.006.698,32</div>
+                        <div className="credito-line-amount">{formatBsText('Bs 1.006.698,32', currency)}</div>
                       </div>
                     </div>
                   </div>
@@ -1696,7 +1947,7 @@ export default function DashboardPage() {
                             top: '50%',
                             transform: 'translateY(-50%)',
                             pointerEvents: 'none',
-                            color: '#0F172A'
+                            color: 'currentColor'
                           }}
                         />
                       </div>
@@ -1729,7 +1980,7 @@ export default function DashboardPage() {
                             top: '50%',
                             transform: 'translateY(-50%)',
                             pointerEvents: 'none',
-                            color: '#0F172A'
+                            color: 'currentColor'
                           }}
                         />
                       </div>
@@ -1763,7 +2014,7 @@ export default function DashboardPage() {
                                   top: '50%',
                                   transform: 'translateY(-50%)',
                                   pointerEvents: 'none',
-                                  color: '#0F172A'
+                                  color: 'currentColor'
                                 }}
                               />
                             </div>
@@ -1819,7 +2070,7 @@ export default function DashboardPage() {
                                   top: '50%',
                                   transform: 'translateY(-50%)',
                                   pointerEvents: 'none',
-                                  color: '#0F172A'
+                                  color: 'currentColor'
                                 }}
                               />
                             </div>
@@ -1929,7 +2180,7 @@ export default function DashboardPage() {
                               </span>
                             </td>
                             <td className={mov.flujo === 'ingreso' ? 'monto-historial-green' : 'monto-historial-dark'}>
-                              {mov.monto}
+                              {formatBsText(mov.monto, currency, bcvRate.promedio)}
                             </td>
                             <td>
                               <button
@@ -2004,9 +2255,9 @@ export default function DashboardPage() {
                         {/* Slide 1: Billetera General */}
                         <div className="billetera-slide">
                           <span className="credit-line-label">Línea general disponible:</span>
-                          <div className="credit-main-amount">Bs 243.234,32</div>
+                          <div className="credit-main-amount">{formatBsText('Bs 243.234,32', currency)}</div>
 
-                          <CreditSparkline tab="general" />
+                          <CreditSparkline tab="general" currency={currency} rate={bcvRate.promedio} />
 
                           <div className="credit-progress-bar-bg">
                             <div className="credit-progress-bar-fill" style={{ width: '23.4%' }} />
@@ -2030,9 +2281,9 @@ export default function DashboardPage() {
                         {/* Slide 2: Billetera Financiamiento */}
                         <div className="billetera-slide">
                           <span className="credit-line-label">Línea financiamiento disponible:</span>
-                          <div className="credit-main-amount">Bs 1.006.698,32</div>
+                          <div className="credit-main-amount">{formatBsText('Bs 1.006.698,32', currency)}</div>
 
-                          <CreditSparkline tab="financiamiento" />
+                          <CreditSparkline tab="financiamiento" currency={currency} rate={bcvRate.promedio} />
 
                           <div className="credit-progress-bar-bg">
                             <div className="credit-progress-bar-fill" style={{ width: '0%' }} />
@@ -2069,7 +2320,7 @@ export default function DashboardPage() {
                     </div>
 
                     <div className="cuota-label">Monto a pagar:</div>
-                    <div className="cuota-amount">Bs 70.321,55</div>
+                    <div className="cuota-amount">{formatBsText('Bs 70.321,55', currency)}</div>
                     <div className="cuota-deadline">Cuota 04 - 05 de Diciembre de 2026</div>
                   </div>
 
@@ -2111,7 +2362,7 @@ export default function DashboardPage() {
                             <td>
                               <span className="type-badge">{req.tipo}</span>
                             </td>
-                            <td style={{ fontWeight: 700, color: '#0F172A' }}>{req.montoPagar}</td>
+                            <td style={{ fontWeight: 700 }}>{formatBsText(req.montoPagar, currency, bcvRate.promedio)}</td>
                             <td style={{ fontWeight: 600, color: '#64748B' }}>{req.cuotas}</td>
                             <td>
                               <button
@@ -2888,7 +3139,7 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            {/* Pestañas internas para Inversionistas: Datos | Perfil de Riesgo | Cuenta de Retiro */}
+            {/* Pestañas internas para Inversionistas: Datos | Cuenta de Retiro */}
             {isInvestor && (
               <div className="credit-plazo-pills-row" style={{ marginBottom: 4 }}>
                 <button
@@ -2897,13 +3148,6 @@ export default function DashboardPage() {
                   onClick={() => setProfileModalTab('datos')}
                 >
                   Datos
-                </button>
-                <button
-                  type="button"
-                  className={`credit-plazo-pill ${profileModalTab === 'riesgo' ? 'active' : ''}`}
-                  onClick={() => setProfileModalTab('riesgo')}
-                >
-                  Perfil de Riesgo
                 </button>
                 <button
                   type="button"
@@ -3017,72 +3261,6 @@ export default function DashboardPage() {
               </>
             )}
 
-            {isInvestor && profileModalTab === 'riesgo' && (
-              <div className="profile-info-fields-list" style={{ marginTop: 8 }}>
-                <div className="profile-info-field-row">
-                  <div className="profile-info-field-iconbox">
-                    <Shield size={20} />
-                  </div>
-                  <div className="profile-info-field-text">
-                    <span className="profile-info-field-label">Tolerancia al riesgo</span>
-                    <strong className="profile-info-field-value">
-                      {currentUser?.datosInversionista?.tolerancia_riesgo || 'Moderado'} (Riesgo{' '}
-                      {currentUser?.datosInversionista?.nivel_riesgo_recomendado || 'Medio'})
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="profile-info-field-row">
-                  <div className="profile-info-field-iconbox">
-                    <TrendingUp size={20} />
-                  </div>
-                  <div className="profile-info-field-text">
-                    <span className="profile-info-field-label">Experiencia previa</span>
-                    <strong className="profile-info-field-value">
-                      {currentUser?.datosInversionista?.experiencia || 'Intermedio'}
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="profile-info-field-row">
-                  <div className="profile-info-field-iconbox">
-                    <Clock size={20} />
-                  </div>
-                  <div className="profile-info-field-text">
-                    <span className="profile-info-field-label">Horizonte de inversión</span>
-                    <strong className="profile-info-field-value">
-                      {currentUser?.datosInversionista?.horizonte_inversion || 'Mediano plazo (6 a 12 meses)'}
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="profile-info-field-row">
-                  <div className="profile-info-field-iconbox">
-                    <CheckCircle size={20} />
-                  </div>
-                  <div className="profile-info-field-text">
-                    <span className="profile-info-field-label">Objetivo principal</span>
-                    <strong className="profile-info-field-value">
-                      {currentUser?.datosInversionista?.objetivo_principal || 'Generar ingresos pasivos mensuales'}
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="profile-info-field-row">
-                  <div className="profile-info-field-iconbox">
-                    <Wallet size={20} />
-                  </div>
-                  <div className="profile-info-field-text">
-                    <span className="profile-info-field-label">Origen y capital estimado</span>
-                    <strong className="profile-info-field-value">
-                      {currentUser?.datosInversionista?.origen_fondos || 'Ahorros personales'} •{' '}
-                      {currentUser?.datosInversionista?.capital_estimado || '$2,000 a $10,000 USD'}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-            )}
-
             {isInvestor && profileModalTab === 'retiro' && (
               <form onSubmit={handleSaveWithdrawalAccount} style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 8 }}>
                 <div>
@@ -3152,23 +3330,30 @@ export default function DashboardPage() {
               </form>
             )}
 
-            {/* Alternador de tema Claro / Oscuro integrado */}
+            {/* Tasa oficial del dólar en tiempo real (BCV) */}
             <div className="profile-theme-toggle-row">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                {theme === 'dark' ? <Moon size={20} color="#60A5FA" /> : <Sun size={20} color="#F59E0B" />}
+                <DollarSign size={20} color="#16A34A" />
                 <div>
-                  <span className="profile-theme-label" style={{ display: 'block', fontSize: 13 }}>Tema visual:</span>
+                  <span className="profile-theme-label" style={{ display: 'block', fontSize: 13 }}>
+                    Tasa del Dólar (BCV Oficial):
+                  </span>
                   <strong className="profile-theme-current" style={{ fontSize: 14 }}>
-                    {theme === 'dark' ? 'Modo Oscuro' : 'Modo Claro'}
+                    1 USD = Bs{' '}
+                    {Number(bcvRate.promedio || 0).toLocaleString('de-DE', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2
+                    })}
                   </strong>
                 </div>
               </div>
               <button
                 type="button"
                 className="profile-theme-switch-btn"
-                onClick={toggleTheme}
+                onClick={refreshBcvRate}
+                disabled={bcvLoading}
               >
-                Cambiar a {theme === 'dark' ? 'Modo Claro' : 'Modo Oscuro'}
+                {bcvLoading ? 'Actualizando...' : 'Actualizar tasa'}
               </button>
             </div>
           </div>

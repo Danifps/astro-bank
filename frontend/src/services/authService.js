@@ -1,6 +1,5 @@
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 const SESSION_STORAGE_KEY = 'astro_user';
-export const MAX_SESSION_MS = 10 * 60 * 1000;
 
 const LOCAL_PROVISIONAL_USERS = {
   cliente: {
@@ -68,9 +67,7 @@ async function postRegistration(endpoint, payload, documentFile, fallbackMessage
 
 export const authService = {
   saveSession(usuario, authMeta = {}) {
-    const expiresAt = typeof authMeta.expiresAt === 'number'
-      ? authMeta.expiresAt
-      : Date.now() + MAX_SESSION_MS;
+    const expiresAt = typeof authMeta.expiresAt === 'number' ? authMeta.expiresAt : null;
 
     const sessionData = { ...usuario, expiresAt };
 
@@ -84,7 +81,7 @@ export const authService = {
       if (!raw) return null;
 
       const session = JSON.parse(raw);
-      if (!session || typeof session.expiresAt !== 'number' || Date.now() >= session.expiresAt) {
+      if (!session || (typeof session.expiresAt === 'number' && Date.now() >= session.expiresAt)) {
         sessionStorage.removeItem(SESSION_STORAGE_KEY);
         return null;
       }
@@ -191,8 +188,8 @@ export const authService = {
         return {
           ok: true,
           usuario: LOCAL_PROVISIONAL_USERS[safeType],
-          expiresAt: Date.now() + MAX_SESSION_MS,
-          sessionDurationMs: MAX_SESSION_MS
+          expiresAt: null,
+          sessionDurationMs: null
         };
       }
 
@@ -205,8 +202,8 @@ export const authService = {
         return {
           ok: true,
           usuario: LOCAL_PROVISIONAL_USERS[safeType],
-          expiresAt: Date.now() + MAX_SESSION_MS,
-          sessionDurationMs: MAX_SESSION_MS
+          expiresAt: null,
+          sessionDurationMs: null
         };
       }
       return {

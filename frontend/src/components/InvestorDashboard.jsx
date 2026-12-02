@@ -24,16 +24,26 @@ import {
   INITIAL_INVESTOR_MOVEMENTS,
   INITIAL_YIELD_SCHEDULE
 } from '../data/investorFunds';
+import { formatFromUSD } from '../utils/currencyFormat';
 
 const formatUSD = (num) =>
   `$ ${Number(num || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-function InvestorSparkline({ tab = 'capital', totalCapital = 4000, totalYield = 94.92 }) {
+function InvestorSparkline({
+  tab = 'capital',
+  walletBalance = 1850,
+  totalCapital = 4000,
+  totalYield = 94.92,
+  fmt = formatUSD
+}) {
   const [hoveredIndex, setHoveredIndex] = useState(null);
   const months = ['Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov'];
-  const values = tab === 'capital'
-    ? [1800, 2200, 2500, 3200, 3850, totalCapital]
-    : [18.5, 29.4, 41.2, 58.6, 76.4, totalYield];
+  const values =
+    tab === 'billetera'
+      ? [950, 1200, 1450, 1300, 1620, walletBalance]
+      : tab === 'capital'
+      ? [1800, 2200, 2500, 3200, 3850, totalCapital]
+      : [18.5, 29.4, 41.2, 58.6, 76.4, totalYield];
 
   const min = Math.min(...values) * 0.85;
   const max = Math.max(...values) * 1.08;
@@ -77,7 +87,7 @@ function InvestorSparkline({ tab = 'capital', totalCapital = 4000, totalYield = 
     <div className="credit-sparkline-wrap">
       <div className="credit-sparkline-meta">
         <span className="credit-sparkline-badge">
-          {tab === 'capital' ? '+18.4%' : '+24.1%'}
+          {tab === 'billetera' ? '+14.2%' : tab === 'capital' ? '+18.4%' : '+24.1%'}
         </span>
       </div>
 
@@ -139,7 +149,7 @@ function InvestorSparkline({ tab = 'capital', totalCapital = 4000, totalYield = 
             }}
           >
             <span>{points[hoveredIndex].m}: </span>
-            <strong>{formatUSD(points[hoveredIndex].v)} USD</strong>
+            <strong>{fmt(points[hoveredIndex].v)}</strong>
           </div>
         )}
       </div>
@@ -165,16 +175,188 @@ function InvestorSparkline({ tab = 'capital', totalCapital = 4000, totalYield = 
   );
 }
 
+function parseDateToMonthIdx(dateStr) {
+  const parts = String(dateStr || '').split('/');
+  if (parts.length !== 3) return null;
+  const month = Number(parts[1]);
+  const year = Number(parts[2]);
+  if (!month || !year) return null;
+  return year * 12 + (month - 1);
+}
+
+function ExpectedYieldChart({ investmentsList = [], horizonMonths = 12, fmt = formatUSD }) {
+  const [hoveredIdx, setHoveredIdx] = useState(null);
+  const shortMonths = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const now = new Date();
+  const currentMonthIdx = now.getFullYear() * 12 + now.getMonth();
+
+  const getMonthlyYieldForMonthIdx = (mIdx) =>
+    investmentsList.reduce((sum, inv) => {
+      const startIdx = parseDateToMonthIdx(inv.fechaInicio);
+      const endIdx = parseDateToMonthIdx(inv.fechaVencimiento);
+      const isActiveInMonth =
+        (startIdx === null || mIdx >= startIdx) &&
+        (endIdx === null || mIdx <= endIdx) &&
+        (inv.estado === 'Activa' || mIdx <= (endIdx ?? currentMonthIdx));
+      if (!isActiveInMonth) return sum;
+      return sum + (Number(inv.capitalInvertido || 0) * (Number(inv.tasaAnual || 0) / 100)) / 12;
+    }, 0);
+
+  const series =
+    horizonMonths === 1
+      ? ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4'].map((label, idx) => ({
+          m: label,
+          v: Number(((getMonthlyYieldForMonthIdx(currentMonthIdx) / 4) * (idx + 1)).toFixed(2))
+        }))
+      : Array.from({ length: horizonMonths }, (_, offset) => {
+          const mIdx = currentMonthIdx + offset;
+          const mName = shortMonths[((mIdx % 12) + 12) % 12];
+          return {
+            m: mName,
+            v: Number(getMonthlyYieldForMonthIdx(mIdx).toFixed(2))
+          };
+        });
+
+  const max = Math.max(...series.map((s) => s.v), 1) * 1.15;
+  const min = 0;
+  const w = 680;
+  const h = 150;
+  const topPad = 16;
+  const bottomPad = 12;
+
+  const points = series.map((item, i) => {
+    const x = 18 + (i / Math.max(series.length - 1, 1)) * (w - 36);
+    const range = max - min || 1;
+    const y = topPad + (1 - (item.v - min) / range) * (h - topPad - bottomPad);
+    return {
+      x,
+      y,
+      xPct: (x / w) * 100,
+      yPct: (y / h) * 100,
+      v: item.v,
+      m: item.m
+    };
+  });
+
+  let pathD = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i === 0 ? i : i - 1];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2] || p2;
+
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+
+    pathD += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+
+  const areaD = `${pathD} L ${points[points.length - 1].x.toFixed(1)} ${h} L ${points[0].x.toFixed(1)} ${h} Z`;
+
+  return (
+    <div className="credit-sparkline-wrap" style={{ marginTop: 8 }}>
+      <div className="credit-sparkline-chart-area" style={{ height: 155 }}>
+        <svg
+          viewBox={`0 0 ${w} ${h}`}
+          className="credit-sparkline-svg"
+          preserveAspectRatio="none"
+          aria-label="Proyección de rendimientos esperados"
+        >
+          <defs>
+            <linearGradient id="expectedYieldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#16A34A" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#16A34A" stopOpacity="0.0" />
+            </linearGradient>
+          </defs>
+          <line x1="0" y1={h * 0.30} x2={w} y2={h * 0.30} stroke="#E2E8F0" strokeDasharray="4 4" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          <line x1="0" y1={h * 0.66} x2={w} y2={h * 0.66} stroke="#E2E8F0" strokeDasharray="4 4" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          <path d={areaD} fill="url(#expectedYieldGrad)" />
+          <path
+            d={pathD}
+            fill="none"
+            stroke="#16A34A"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+
+        {points.map((pt, idx) => {
+          const isHovered = hoveredIdx === idx;
+          const isLast = idx === points.length - 1;
+          return (
+            <div
+              key={`${pt.m}-${idx}`}
+              className="credit-sparkline-hit-zone"
+              style={{ left: `${pt.xPct}%` }}
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onMouseLeave={() => setHoveredIdx(null)}
+            >
+              {isHovered && <div className="credit-sparkline-vguide" />}
+              {(isHovered || isLast) && (
+                <span
+                  className={`credit-sparkline-dot ${isHovered ? 'hovered' : ''}`}
+                  style={{ top: `${pt.yPct}%`, borderColor: '#16A34A' }}
+                />
+              )}
+            </div>
+          );
+        })}
+
+        {hoveredIdx !== null && (
+          <div
+            className="credit-sparkline-tooltip"
+            style={{
+              left: `${points[hoveredIdx].xPct}%`,
+              top: `${points[hoveredIdx].yPct}%`
+            }}
+          >
+            <span>{points[hoveredIdx].m}: </span>
+            <strong>+{fmt(points[hoveredIdx].v)}</strong>
+          </div>
+        )}
+      </div>
+
+      <div className="credit-sparkline-labels-row">
+        {points.map((pt, idx) => {
+          const isHovered = hoveredIdx === idx;
+          const isLast = idx === points.length - 1;
+          return (
+            <span
+              key={`${pt.m}-lbl-${idx}`}
+              className={`credit-sparkline-label ${isHovered || isLast ? 'active' : ''}`}
+              style={{ left: `${pt.xPct}%` }}
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onMouseLeave={() => setHoveredIdx(null)}
+            >
+              {pt.m}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function InvestorDashboard({
   currentUser,
   activeNav,
   setActiveNav,
+  currency = 'USD',
+  exchangeRate,
   withdrawalAccount,
   onOpenWithdrawalConfig,
   onAddNotification
 }) {
-  const [portfolioTab, setPortfolioTab] = useState('capital'); // 'capital' | 'rendimiento'
+  const formatUSD = (num) => formatFromUSD(num, currency, exchangeRate);
+  const fmtMoney = formatUSD;
+  const currSuffix = currency === 'USD' ? ' USD' : '';
+  const [portfolioTab, setPortfolioTab] = useState('capital'); // 'billetera' | 'capital' | 'rendimiento'
   const [walletBalance, setWalletBalance] = useState(1850.0);
+  const [withdrawnYield, setWithdrawnYield] = useState(0);
   const [investments, setInvestments] = useState(INITIAL_INVESTOR_PORTFOLIO);
   const [movements, setMovements] = useState(INITIAL_INVESTOR_MOVEMENTS);
   const [yieldSchedule] = useState(INITIAL_YIELD_SCHEDULE);
@@ -182,6 +364,9 @@ export default function InvestorDashboard({
   // Filtros
   const [riskFilter, setRiskFilter] = useState('Todos');
   const [invStatusFilter, setInvStatusFilter] = useState('Todas');
+  const [walletMovFilter, setWalletMovFilter] = useState('todos'); // 'todos' | 'billetera' | 'inversiones' | 'rendimientos'
+  const [walletMonthFilter, setWalletMonthFilter] = useState('todos');
+  const [yieldHorizonMonths, setYieldHorizonMonths] = useState(12); // 1 | 3 | 6 | 12
   const [reportPeriod, setReportPeriod] = useState('Noviembre 2026');
 
   // Modales (Pantallas #4, #5, #7, #9, #10 + Depósito)
@@ -199,27 +384,35 @@ export default function InvestorDashboard({
   const [newInvSuccess, setNewInvSuccess] = useState(false);
 
   // Modal #9: Solicitar Retiro
+  const INVESTMENT_WITHDRAWAL_FEE_RATE = 0.05;
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState('');
-  const [withdrawSource, setWithdrawSource] = useState('billetera'); // 'billetera' | 'rendimientos'
+  const [withdrawSource, setWithdrawSource] = useState('billetera'); // 'billetera' | 'rendimientos' | 'inversion'
+  const [withdrawYieldTarget, setWithdrawYieldTarget] = useState('banco'); // 'banco' | 'billetera'
+  const [withdrawInvestmentId, setWithdrawInvestmentId] = useState('');
   const [withdrawError, setWithdrawError] = useState('');
   const [withdrawSuccess, setWithdrawSuccess] = useState(false);
 
   // Modal de Depósito (parte de Screen 2 Mi Billetera)
   const [depositModalOpen, setDepositModalOpen] = useState(false);
+  const [depositMethod, setDepositMethod] = useState('pagomovil'); // 'pagomovil' | 'transferencia'
   const [depositAmount, setDepositAmount] = useState('');
   const [depositBank, setDepositBank] = useState('Banco de Venezuela');
   const [depositRef, setDepositRef] = useState('');
   const [depositError, setDepositError] = useState('');
   const [depositSuccess, setDepositSuccess] = useState(false);
 
-  // Modal #10: Vista previa Estado de Cuenta
+  // Modal #10: Vista previa Estado de Cuenta (en Mi Billetera)
   const [statementModalOpen, setStatementModalOpen] = useState(false);
+  const [statementMonth, setStatementMonth] = useState('todos');
 
   // Cálculos dinámicos del portafolio
   const activeInvestments = investments.filter((i) => i.estado === 'Activa');
   const activeCapital = activeInvestments.reduce((sum, item) => sum + item.capitalInvertido, 0);
-  const totalYieldEarned = investments.reduce((sum, item) => sum + item.gananciaAcumulada, 0);
+  const totalYieldEarned = Math.max(
+    0,
+    Number((investments.reduce((sum, item) => sum + item.gananciaAcumulada, 0) - withdrawnYield).toFixed(2))
+  );
   const nextPayoutTotal = activeInvestments.reduce((sum, item) => sum + (item.proximoPagoMonto || 0), 0);
   const recommendedRisk = currentUser?.datosInversionista?.nivel_riesgo_recomendado || 'Medio';
 
@@ -345,6 +538,7 @@ export default function InvestorDashboard({
     }
 
     const now = new Date();
+    const metodoLabel = depositMethod === 'pagomovil' ? 'Pagomóvil' : 'Transferencia';
     setWalletBalance((prev) => prev + num);
     setMovements((prev) => [
       {
@@ -352,7 +546,7 @@ export default function InvestorDashboard({
         fecha: now.toLocaleDateString('es-VE'),
         hora: now.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }),
         tipo: 'Depósito',
-        concepto: `Recarga Billetera (${depositBank} • Ref. ${depositRef.trim()})`,
+        concepto: `Recarga Billetera (${metodoLabel} • ${depositBank} • Ref. ${depositRef.trim()})`,
         monto: num,
         flujo: 'ingreso',
         estado: 'Acreditado'
@@ -369,10 +563,24 @@ export default function InvestorDashboard({
     }, 1600);
   };
 
+  const selectedWithdrawInvestment =
+    activeInvestments.find((inv) => inv.id === withdrawInvestmentId) || activeInvestments[0] || null;
+
   const handleWithdrawSubmit = (e) => {
     e.preventDefault();
     const num = Number(withdrawAmount) || 0;
-    const maxAllowed = withdrawSource === 'billetera' ? walletBalance : totalYieldEarned;
+
+    if (withdrawSource === 'inversion' && !selectedWithdrawInvestment) {
+      setWithdrawError('No tienes inversiones activas disponibles para retirar.');
+      return;
+    }
+
+    const maxAllowed =
+      withdrawSource === 'billetera'
+        ? walletBalance
+        : withdrawSource === 'rendimientos'
+        ? totalYieldEarned
+        : selectedWithdrawInvestment.capitalInvertido;
 
     if (num < 10) {
       setWithdrawError('El retiro mínimo permitido es de $ 10,00 USD.');
@@ -383,21 +591,54 @@ export default function InvestorDashboard({
       return;
     }
 
+    const fee =
+      withdrawSource === 'inversion'
+        ? Number((num * INVESTMENT_WITHDRAWAL_FEE_RATE).toFixed(2))
+        : 0;
+    const netAmount = Number((num - fee).toFixed(2));
+
+    const isTransferToWallet = withdrawSource === 'rendimientos' && withdrawYieldTarget === 'billetera';
+
     if (withdrawSource === 'billetera') {
       setWalletBalance((prev) => Math.max(0, prev - num));
+    } else if (withdrawSource === 'rendimientos') {
+      setWithdrawnYield((prev) => Number((prev + num).toFixed(2)));
+      if (isTransferToWallet) {
+        setWalletBalance((prev) => Number((prev + num).toFixed(2)));
+      }
+    } else if (withdrawSource === 'inversion') {
+      setInvestments((prev) =>
+        prev.map((inv) => {
+          if (inv.id !== selectedWithdrawInvestment.id) return inv;
+          const remaining = Math.max(0, Number((inv.capitalInvertido - num).toFixed(2)));
+          return {
+            ...inv,
+            capitalInvertido: remaining,
+            estado: remaining === 0 ? 'Finalizada' : inv.estado
+          };
+        })
+      );
     }
 
     const now = new Date();
+    const concepto = isTransferToWallet
+      ? 'Transferencia de Ganancias a Mi Billetera'
+      : withdrawSource === 'inversion'
+      ? `Retiro inversión ${selectedWithdrawInvestment.nombreFondo} (comisión 5%: ${formatUSD(fee)})`
+      : withdrawSource === 'rendimientos'
+      ? `Retiro de Ganancias a ${withdrawalAccount?.banco || 'Cuenta registrada'} (${withdrawalAccount?.numero || '****'})`
+      : `Retiro a ${withdrawalAccount?.banco || 'Cuenta registrada'} (${withdrawalAccount?.numero || '****'})`;
+
     setMovements((prev) => [
       {
         id: `MOV-INV-${String(prev.length + 1).padStart(3, '0')}`,
         fecha: now.toLocaleDateString('es-VE'),
         hora: now.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }),
-        tipo: 'Retiro',
-        concepto: `Retiro a ${withdrawalAccount?.banco || 'Cuenta registrada'} (${withdrawalAccount?.numero || '****'})`,
-        monto: num,
-        flujo: 'egreso',
-        estado: 'En proceso'
+        tipo: isTransferToWallet ? 'Depósito' : 'Retiro',
+        concepto,
+        monto: netAmount,
+        flujo: isTransferToWallet ? 'ingreso' : 'egreso',
+        estado: isTransferToWallet ? 'Acreditado' : 'En proceso'
       },
       ...prev
     ]);
@@ -405,8 +646,12 @@ export default function InvestorDashboard({
     if (typeof onAddNotification === 'function') {
       onAddNotification({
         id: `NOTIF-${Date.now()}`,
-        titulo: 'Solicitud de retiro registrada',
-        mensaje: `Se procesó tu solicitud de retiro por ${formatUSD(num)} USD.`,
+        titulo: isTransferToWallet ? 'Ganancias transferidas a Mi Billetera' : 'Solicitud de retiro registrada',
+        mensaje: isTransferToWallet
+          ? `Se acreditaron ${formatUSD(num)} USD de tus ganancias en Mi Billetera.`
+          : withdrawSource === 'inversion'
+          ? `Retiro de ${selectedWithdrawInvestment.nombreFondo}: neto a recibir ${formatUSD(netAmount)} USD (comisión ${formatUSD(fee)}).`
+          : `Se procesó tu solicitud de retiro por ${formatUSD(num)} USD.`,
         tiempo: 'Justo ahora',
         leida: false
       });
@@ -454,6 +699,45 @@ export default function InvestorDashboard({
 
   const yieldHistoryMovements = movements.filter((m) => m.tipo === 'Rendimiento');
 
+  const recentMonths = (() => {
+    const monthNames = [
+      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ];
+    const now = new Date();
+    return [0, 1, 2].map((offset) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+      const m = d.getMonth() + 1;
+      const y = d.getFullYear();
+      return {
+        value: `${m}/${y}`,
+        label: `${monthNames[d.getMonth()]} ${y}`
+      };
+    });
+  })();
+
+  const filteredWalletMovements = movements.filter((mov) => {
+    if (walletMonthFilter !== 'todos') {
+      const parts = String(mov.fecha || '').split('/');
+      const movMonthKey = parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : '';
+      if (movMonthKey !== walletMonthFilter) return false;
+    }
+
+    if (walletMovFilter === 'todos') return true;
+    const isInvestmentWithdrawal =
+      mov.tipo === 'Retiro' && (mov.concepto || '').toLowerCase().includes('inversión');
+    if (walletMovFilter === 'billetera') {
+      return mov.tipo === 'Depósito' || (mov.tipo === 'Retiro' && !isInvestmentWithdrawal);
+    }
+    if (walletMovFilter === 'inversiones') {
+      return mov.tipo === 'Inversión' || isInvestmentWithdrawal;
+    }
+    if (walletMovFilter === 'rendimientos') {
+      return mov.tipo === 'Rendimiento';
+    }
+    return true;
+  });
+
   return (
     <>
       {/* ===================================================
@@ -469,15 +753,20 @@ export default function InvestorDashboard({
                   Gestiona tu saldo disponible para invertir, recarga fondos y solicita retiros hacia tu cuenta bancaria.
                 </p>
 
-                <div className="credito-lines-group">
+                <div className="credito-lines-group investor-wallet-lines">
                   <div className="credito-line-item">
                     <span className="credito-line-label">Saldo disponible en billetera:</span>
-                    <div className="credito-line-amount">{formatUSD(walletBalance)} USD</div>
+                    <div className="credito-line-amount">{fmtMoney(walletBalance)}</div>
                   </div>
 
                   <div className="credito-line-item">
                     <span className="credito-line-label">Capital comprometido en fondos activos:</span>
-                    <div className="credito-line-amount">{formatUSD(activeCapital)} USD</div>
+                    <div className="credito-line-amount">{fmtMoney(activeCapital)}</div>
+                  </div>
+
+                  <div className="credito-line-item">
+                    <span className="credito-line-label">Billetera de rendimiento:</span>
+                    <div className="credito-line-amount">{fmtMoney(totalYieldEarned)}</div>
                   </div>
                 </div>
               </div>
@@ -513,7 +802,59 @@ export default function InvestorDashboard({
             <div className="credito-divider" />
 
             <div className="credito-table-section">
-              <h3 className="credito-section-title">Movimientos de Billetera y Portafolio:</h3>
+              <div className="investor-section-header">
+                <h3 className="credito-section-title" style={{ margin: 0 }}>
+                  Movimientos de Billetera y Portafolio:
+                </h3>
+
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <select
+                    className="bank-select"
+                    value={walletMonthFilter}
+                    onChange={(e) => setWalletMonthFilter(e.target.value)}
+                    aria-label="Filtrar movimientos por mes"
+                    style={{ height: 36, minWidth: 170, fontSize: 13, padding: '0 12px' }}
+                  >
+                    <option value="todos">Últimos 3 meses (Todos)</option>
+                    {recentMonths.map((rm) => (
+                      <option key={rm.value} value={rm.value}>
+                        {rm.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    className="bank-btn bank-btn-secondary"
+                    style={{ height: 36, padding: '0 14px', fontSize: 13 }}
+                    onClick={() => {
+                      setStatementMonth(walletMonthFilter);
+                      setStatementModalOpen(true);
+                    }}
+                  >
+                    <FileText size={15} />
+                    <span>Estado de Cuenta</span>
+                  </button>
+
+                  <div className="investor-filter-pills" role="tablist" aria-label="Filtrar movimientos por cartera">
+                    {[
+                      { id: 'todos', label: 'Todos' },
+                      { id: 'billetera', label: 'Mi Billetera' },
+                      { id: 'inversiones', label: 'Inversiones' },
+                      { id: 'rendimientos', label: 'Rendimientos' }
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        className={`investor-filter-pill ${walletMovFilter === f.id ? 'active' : ''}`}
+                        onClick={() => setWalletMovFilter(f.id)}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
 
               <div className="credito-table-box">
                 <div className="table-responsive-wrapper">
@@ -525,26 +866,28 @@ export default function InvestorDashboard({
                         <th>TIPO</th>
                         <th>DESCRIPCIÓN</th>
                         <th>MONTO</th>
-                        <th>ESTADO</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {movements.map((mov) => (
-                        <tr key={mov.id}>
-                          <td style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0F172A' }}>{mov.id}</td>
-                          <td>{mov.fecha}</td>
-                          <td><span className="type-badge">{mov.tipo}</span></td>
-                          <td>{mov.concepto}</td>
-                          <td className={mov.flujo === 'ingreso' ? 'amount-income' : 'amount-expense'}>
-                            {mov.flujo === 'ingreso' ? '+' : '-'} {formatUSD(mov.monto)}
-                          </td>
-                          <td>
-                            <span className={`estado-badge ${mov.estado === 'Acreditado' ? 'aprobado' : 'enviado'}`}>
-                              {mov.estado}
-                            </span>
+                      {filteredWalletMovements.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} style={{ textAlign: 'center', color: '#64748B', padding: '24px 12px' }}>
+                            No hay movimientos registrados para este filtro.
                           </td>
                         </tr>
-                      ))}
+                      ) : (
+                        filteredWalletMovements.map((mov) => (
+                          <tr key={mov.id}>
+                            <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>{mov.id}</td>
+                            <td>{mov.fecha}</td>
+                            <td><span className="type-badge">{mov.tipo}</span></td>
+                            <td>{mov.concepto}</td>
+                            <td className={mov.flujo === 'ingreso' ? 'amount-income' : 'amount-expense'}>
+                              {mov.flujo === 'ingreso' ? '+' : '-'} {formatUSD(mov.monto)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -560,85 +903,59 @@ export default function InvestorDashboard({
           <div className="credito-main-card">
             <div className="investor-section-header">
               <div>
-                <h2 className="credito-hero-title">Fondos Disponibles</h2>
+                <h2 className="credito-hero-title">Invertir Fondos</h2>
                 <p className="credito-hero-subtitle" style={{ marginBottom: 0 }}>
-                  Elige el instrumento acorde a tu horizonte. Tu perfil sugerido actual es{' '}
-                  <strong>Riesgo {recommendedRisk}</strong>.
+                  Elige el instrumento de inversión acorde a tus objetivos financieros.
                 </p>
-              </div>
-
-              <div className="investor-filter-pills">
-                {['Todos', 'Bajo', 'Medio', 'Alto'].map((lvl) => (
-                  <button
-                    key={lvl}
-                    type="button"
-                    className={`investor-filter-pill ${riskFilter === lvl ? 'active' : ''}`}
-                    onClick={() => setRiskFilter(lvl)}
-                  >
-                    {lvl === 'Todos' ? 'Todos' : `Riesgo ${lvl}`}
-                  </button>
-                ))}
               </div>
             </div>
 
             <div className="investor-funds-grid">
-              {filteredFunds.map((fund) => {
-                const isRecommended = fund.nivelRiesgo === recommendedRisk;
-                return (
-                  <div key={fund.codigo} className={`investor-fund-card ${isRecommended ? 'recommended' : ''}`}>
-                    <div className="investor-fund-top">
-                      <span className="investor-fund-code">{fund.codigo}</span>
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        {isRecommended && (
-                          <span className="investor-recommended-badge">Recomendado</span>
-                        )}
-                        <span className={`investor-risk-pill risk-${fund.nivelRiesgo.toLowerCase()}`}>
-                          Riesgo {fund.nivelRiesgo}
-                        </span>
-                      </div>
-                    </div>
-
+              {INVESTOR_FUNDS.map((fund) => (
+                <div key={fund.codigo} className="investor-fund-card">
+                  <div className="investor-fund-info">
+                    <span className="investor-fund-code">{fund.codigo}</span>
                     <h3 className="investor-fund-name">{fund.nombre}</h3>
                     <p className="investor-fund-desc">{fund.descripcion}</p>
+                  </div>
 
-                    <div className="investor-fund-metrics">
-                      <div>
-                        <span>Rendimiento anual</span>
-                        <strong className="investor-fund-rate">{fund.rendimientoAnual}%</strong>
-                      </div>
-                      <div>
-                        <span>Plazo mínimo</span>
-                        <strong>{fund.plazoMinimoLabel}</strong>
-                      </div>
-                      <div>
-                        <span>Monto mínimo</span>
-                        <strong>{formatUSD(fund.montoMinimo)} USD</strong>
-                      </div>
-                      <div>
-                        <span>Pagos</span>
-                        <strong>{fund.frecuenciaPago}</strong>
-                      </div>
+                  <div className="investor-fund-metrics">
+                    <div>
+                      <span>Rendimiento anual</span>
+                      <strong className="investor-fund-rate">{fund.rendimientoAnual}%</strong>
                     </div>
-
-                    <div className="investor-fund-actions">
-                      <button
-                        type="button"
-                        className="bank-btn bank-btn-secondary"
-                        onClick={() => setSelectedFund(fund)}
-                      >
-                        Ver detalle
-                      </button>
-                      <button
-                        type="button"
-                        className="bank-btn bank-btn-primary"
-                        onClick={() => openNewInvestment(fund)}
-                      >
-                        Invertir ahora
-                      </button>
+                    <div>
+                      <span>Plazo mínimo</span>
+                      <strong>{fund.plazoMinimoLabel}</strong>
+                    </div>
+                    <div>
+                      <span>Monto mínimo</span>
+                      <strong>{formatUSD(fund.montoMinimo)} USD</strong>
+                    </div>
+                    <div>
+                      <span>Pagos</span>
+                      <strong>{fund.frecuenciaPago}</strong>
                     </div>
                   </div>
-                );
-              })}
+
+                  <div className="investor-fund-actions">
+                    <button
+                      type="button"
+                      className="bank-btn bank-btn-secondary"
+                      onClick={() => setSelectedFund(fund)}
+                    >
+                      Ver detalle
+                    </button>
+                    <button
+                      type="button"
+                      className="bank-btn bank-btn-primary"
+                      onClick={() => openNewInvestment(fund)}
+                    >
+                      Invertir ahora
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -650,33 +967,23 @@ export default function InvestorDashboard({
           <div className="credito-main-card">
             <div className="investor-section-header">
               <div>
-                <h2 className="credito-hero-title">Mis Inversiones</h2>
+                <h2 className="credito-hero-title">Historial de Inversiones</h2>
                 <p className="credito-hero-subtitle" style={{ marginBottom: 0 }}>
                   Seguimiento detallado de cada colocación activa y finalizada en tu portafolio.
                 </p>
               </div>
 
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                <div className="investor-filter-pills">
-                  {['Todas', 'Activa', 'Finalizada'].map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      className={`investor-filter-pill ${invStatusFilter === st ? 'active' : ''}`}
-                      onClick={() => setInvStatusFilter(st)}
-                    >
-                      {st === 'Todas' ? 'Todas' : `${st}s`}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  className="credito-btn-solicitar"
-                  onClick={() => openNewInvestment()}
-                >
-                  <Plus size={16} />
-                  <span>Nueva Inversión</span>
-                </button>
+              <div className="investor-filter-pills">
+                {['Todas', 'Activa', 'Finalizada'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    className={`investor-filter-pill ${invStatusFilter === st ? 'active' : ''}`}
+                    onClick={() => setInvStatusFilter(st)}
+                  >
+                    {st === 'Todas' ? 'Todas' : `${st}s`}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -692,34 +999,24 @@ export default function InvestorDashboard({
                       <th>GANANCIA ACUM.</th>
                       <th>VENCIMIENTO</th>
                       <th>ESTADO</th>
-                      <th>ACCIÓN</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredInvestments.map((inv) => (
                       <tr key={inv.id}>
-                        <td style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0F172A' }}>{inv.id}</td>
+                        <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>{inv.id}</td>
                         <td>
                           <div style={{ fontWeight: 700 }}>{inv.nombreFondo}</div>
                           <span style={{ fontSize: 12, color: '#64748B' }}>{inv.codigoFondo}</span>
                         </td>
-                        <td style={{ fontWeight: 700, color: '#0F172A' }}>{formatUSD(inv.capitalInvertido)}</td>
-                        <td style={{ fontWeight: 700, color: '#0000FF' }}>{inv.tasaAnual}%</td>
+                        <td style={{ fontWeight: 700 }}>{formatUSD(inv.capitalInvertido)}</td>
+                        <td className="investor-rate-text" style={{ fontWeight: 700 }}>{inv.tasaAnual}%</td>
                         <td className="amount-income">+{formatUSD(inv.gananciaAcumulada)}</td>
                         <td>{inv.fechaVencimiento}</td>
                         <td>
-                          <span className={`estado-badge ${inv.estado === 'Activa' ? 'aprobado' : 'enviado'}`}>
+                          <span className={`estado-badge ${inv.estado === 'Activa' ? 'activa' : 'finalizada'}`}>
                             {inv.estado}
                           </span>
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="action-link-btn"
-                            onClick={() => setSelectedInvestment(inv)}
-                          >
-                            Ver detalles
-                          </button>
                         </td>
                       </tr>
                     ))}
@@ -735,49 +1032,105 @@ export default function InvestorDashboard({
            =================================================== */
         <div className="credito-view-container">
           <div className="credito-main-card">
-            {/* Pantalla #10: Estado de cuenta y reportes */}
             <div className="investor-statement-banner">
               <div>
-                <h2 className="credito-hero-title" style={{ marginBottom: 4 }}>Rendimientos y Reportes</h2>
+                <h2 className="credito-hero-title" style={{ marginBottom: 4 }}>Rendimientos</h2>
                 <p className="credito-hero-subtitle" style={{ marginBottom: 0 }}>
-                  Consulta tu calendario de pagos, abonos recibidos y descarga tu estado de cuenta oficial.
+                  Consulta tu proyección de rendimientos, calendario de próximos pagos y abonos recibidos.
                 </p>
-              </div>
-
-              <div className="investor-statement-controls">
-                <select
-                  className="bank-select"
-                  value={reportPeriod}
-                  onChange={(e) => setReportPeriod(e.target.value)}
-                  aria-label="Periodo del reporte"
-                  style={{ height: 42, minWidth: 165 }}
-                >
-                  <option value="Noviembre 2026">Noviembre 2026</option>
-                  <option value="Último Trimestre">Último Trimestre</option>
-                  <option value="Año Fiscal 2026">Año Fiscal 2026</option>
-                </select>
-                <button
-                  type="button"
-                  className="bank-btn bank-btn-secondary"
-                  style={{ height: 42, padding: '0 16px' }}
-                  onClick={() => setStatementModalOpen(true)}
-                >
-                  <FileText size={16} />
-                  <span>Estado de Cuenta</span>
-                </button>
-                <button
-                  type="button"
-                  className="bank-btn bank-btn-primary"
-                  style={{ height: 42, padding: '0 16px' }}
-                  onClick={handleDownloadCsv}
-                >
-                  <Download size={16} />
-                  <span>Descargar CSV</span>
-                </button>
               </div>
             </div>
 
             <div className="credito-divider" />
+
+            {/* Gráfica de Rendimiento Esperado Total por Plazo */}
+            {(() => {
+              const now = new Date();
+              const currentMonthIdx = now.getFullYear() * 12 + now.getMonth();
+              let totalExpectedHorizon = 0;
+              for (let offset = 0; offset < yieldHorizonMonths; offset += 1) {
+                const mIdx = currentMonthIdx + offset;
+                totalExpectedHorizon += investments.reduce((sum, inv) => {
+                  const startIdx = parseDateToMonthIdx(inv.fechaInicio);
+                  const endIdx = parseDateToMonthIdx(inv.fechaVencimiento);
+                  const isActiveInMonth =
+                    (startIdx === null || mIdx >= startIdx) &&
+                    (endIdx === null || mIdx <= endIdx) &&
+                    (inv.estado === 'Activa' || mIdx <= (endIdx ?? currentMonthIdx));
+                  if (!isActiveInMonth) return sum;
+                  return sum + (Number(inv.capitalInvertido || 0) * (Number(inv.tasaAnual || 0) / 100)) / 12;
+                }, 0);
+              }
+              const avgMonthly = totalExpectedHorizon / yieldHorizonMonths;
+              const horizonLabel =
+                yieldHorizonMonths === 1
+                  ? '1 mes'
+                  : yieldHorizonMonths === 12
+                  ? '1 año'
+                  : `${yieldHorizonMonths} meses`;
+
+              return (
+                <div className="credito-table-section" style={{ marginBottom: 24 }}>
+                  <div className="investor-section-header">
+                    <div>
+                      <h3 className="credito-section-title" style={{ margin: 0 }}>
+                        Proyección de Rendimientos Esperados ({horizonLabel})
+                      </h3>
+                      <p style={{ fontSize: 13, color: '#64748B', margin: '4px 0 0' }}>
+                        Variación mensual estimada según el inicio y vencimiento de tus inversiones.
+                      </p>
+                    </div>
+
+                    <div className="investor-filter-pills" role="tablist" aria-label="Filtrar proyección por tiempo">
+                      {[
+                        { months: 1, label: '1 mes' },
+                        { months: 3, label: '3 meses' },
+                        { months: 6, label: '6 meses' },
+                        { months: 12, label: '1 año' }
+                      ].map((opt) => (
+                        <button
+                          key={opt.months}
+                          type="button"
+                          className={`investor-filter-pill ${yieldHorizonMonths === opt.months ? 'active' : ''}`}
+                          onClick={() => setYieldHorizonMonths(opt.months)}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+                      gap: 12,
+                      marginTop: 14,
+                      marginBottom: 8
+                    }}
+                  >
+                    <div className="investor-proj-card">
+                      <span className="investor-proj-card-label">Capital activo actual</span>
+                      <strong className="investor-proj-card-val">{formatUSD(activeCapital)} USD</strong>
+                    </div>
+                    <div className="investor-proj-card">
+                      <span className="investor-proj-card-label">Promedio mensual est.</span>
+                      <strong className="investor-proj-card-val investor-rate-text">+{formatUSD(avgMonthly)} USD</strong>
+                    </div>
+                    <div className="investor-proj-card-green">
+                      <span className="investor-proj-card-label">
+                        Total esperado ({horizonLabel})
+                      </span>
+                      <strong className="investor-proj-card-val">
+                        +{formatUSD(totalExpectedHorizon)} USD
+                      </strong>
+                    </div>
+                  </div>
+
+                  <ExpectedYieldChart investmentsList={investments} horizonMonths={yieldHorizonMonths} fmt={formatUSD} />
+                </div>
+              );
+            })()}
 
             {/* Calendario de próximos pagos */}
             <div className="credito-table-section" style={{ marginBottom: 24 }}>
@@ -817,7 +1170,7 @@ export default function InvestorDashboard({
                     <tbody>
                       {yieldHistoryMovements.map((mov) => (
                         <tr key={mov.id}>
-                          <td style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0F172A' }}>{mov.id}</td>
+                          <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>{mov.id}</td>
                           <td>{mov.fecha}</td>
                           <td>{mov.concepto}</td>
                           <td className="amount-income">+{formatUSD(mov.monto)} USD</td>
@@ -855,6 +1208,15 @@ export default function InvestorDashboard({
                     <button
                       type="button"
                       role="tab"
+                      aria-selected={portfolioTab === 'billetera'}
+                      className={`credit-tab-btn ${portfolioTab === 'billetera' ? 'active' : ''}`}
+                      onClick={() => setPortfolioTab('billetera')}
+                    >
+                      Capital en Billetera
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
                       aria-selected={portfolioTab === 'capital'}
                       className={`credit-tab-btn ${portfolioTab === 'capital' ? 'active' : ''}`}
                       onClick={() => setPortfolioTab('capital')}
@@ -877,14 +1239,68 @@ export default function InvestorDashboard({
                   <div
                     className="billetera-slider-track"
                     style={{
-                      transform: portfolioTab === 'capital' ? 'translateX(0%)' : 'translateX(-50%)'
+                      width: '300%',
+                      transform:
+                        portfolioTab === 'billetera'
+                          ? 'translateX(0%)'
+                          : portfolioTab === 'capital'
+                          ? 'translateX(-33.3333%)'
+                          : 'translateX(-66.6667%)'
                     }}
                   >
-                    <div className="billetera-slide">
-                      <span className="credit-line-label">Capital total en fondos activos:</span>
-                      <div className="credit-main-amount">{formatUSD(activeCapital)} USD</div>
+                    <div
+                      className="billetera-slide"
+                      style={{ flex: '0 0 33.3333%', minWidth: '33.3333%', maxWidth: '33.3333%' }}
+                    >
+                      <span className="credit-line-label">Saldo disponible en Mi Billetera:</span>
+                      <div className="credit-main-amount">{fmtMoney(walletBalance)}</div>
 
-                      <InvestorSparkline tab="capital" totalCapital={activeCapital} totalYield={totalYieldEarned} />
+                      <InvestorSparkline
+                        tab="billetera"
+                        walletBalance={walletBalance}
+                        totalCapital={activeCapital}
+                        totalYield={totalYieldEarned}
+                        fmt={formatUSD}
+                      />
+
+                      <div className="credit-progress-bar-bg">
+                        <div
+                          className="credit-progress-bar-fill"
+                          style={{
+                            width: `${Math.min(100, Math.round((walletBalance / (activeCapital + walletBalance || 1)) * 100))}%`
+                          }}
+                        />
+                      </div>
+
+                      <div className="credit-progress-row">
+                        <span className="credit-progress-caption">
+                          Liquidez inmediata • Listo para invertir o retirar
+                        </span>
+                        <button
+                          type="button"
+                          className="credit-link-details"
+                          onClick={() => setActiveNav('billetera')}
+                        >
+                          <span>Ir a Mi Billetera</span>
+                          <ChevronRight size={14} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div
+                      className="billetera-slide"
+                      style={{ flex: '0 0 33.3333%', minWidth: '33.3333%', maxWidth: '33.3333%' }}
+                    >
+                      <span className="credit-line-label">Capital total en fondos activos:</span>
+                      <div className="credit-main-amount">{fmtMoney(activeCapital)}</div>
+
+                      <InvestorSparkline
+                        tab="capital"
+                        walletBalance={walletBalance}
+                        totalCapital={activeCapital}
+                        totalYield={totalYieldEarned}
+                        fmt={formatUSD}
+                      />
 
                       <div className="credit-progress-bar-bg">
                         <div
@@ -910,11 +1326,20 @@ export default function InvestorDashboard({
                       </div>
                     </div>
 
-                    <div className="billetera-slide">
+                    <div
+                      className="billetera-slide"
+                      style={{ flex: '0 0 33.3333%', minWidth: '33.3333%', maxWidth: '33.3333%' }}
+                    >
                       <span className="credit-line-label">Rendimiento neto acumulado:</span>
-                      <div className="credit-main-amount">{formatUSD(totalYieldEarned)} USD</div>
+                      <div className="credit-main-amount">{fmtMoney(totalYieldEarned)}</div>
 
-                      <InvestorSparkline tab="rendimiento" totalCapital={activeCapital} totalYield={totalYieldEarned} />
+                      <InvestorSparkline
+                        tab="rendimiento"
+                        walletBalance={walletBalance}
+                        totalCapital={activeCapital}
+                        totalYield={totalYieldEarned}
+                        fmt={formatUSD}
+                      />
 
                       <div className="credit-progress-bar-bg">
                         <div className="credit-progress-bar-fill" style={{ width: '68%' }} />
@@ -951,9 +1376,9 @@ export default function InvestorDashboard({
                 </div>
 
                 <div className="cuota-label">Rendimiento estimado a recibir:</div>
-                <div className="cuota-amount">{formatUSD(nextPayoutTotal)} USD</div>
+                <div className="cuota-amount">{fmtMoney(nextPayoutTotal)}</div>
                 <div className="cuota-deadline">
-                  05 de Diciembre de 2026 • Billetera: {formatUSD(walletBalance)} USD
+                  05 de Diciembre de 2026 • Billetera: {fmtMoney(walletBalance)}
                 </div>
               </div>
 
@@ -961,7 +1386,7 @@ export default function InvestorDashboard({
                 <button
                   type="button"
                   className="cuota-btn-pay"
-                  onClick={() => openNewInvestment()}
+                  onClick={() => setActiveNav('fondos')}
                 >
                   <TrendingUp size={17} />
                   <span>Invertir Ahora</span>
@@ -1004,7 +1429,7 @@ export default function InvestorDashboard({
                       <tr key={inv.id}>
                         <td>{inv.fechaVencimiento}</td>
                         <td><span className="type-badge">{inv.nombreFondo}</span></td>
-                        <td style={{ fontWeight: 700, color: '#0F172A' }}>{formatUSD(inv.capitalInvertido)}</td>
+                        <td style={{ fontWeight: 700 }}>{formatUSD(inv.capitalInvertido)}</td>
                         <td className="amount-income">+{formatUSD(inv.gananciaAcumulada)}</td>
                         <td>
                           <button
@@ -1042,10 +1467,10 @@ export default function InvestorDashboard({
                   <tbody>
                     {movements.slice(0, 5).map((mov) => (
                       <tr key={mov.id}>
-                        <td style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0F172A' }}>{mov.id}</td>
+                        <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>{mov.id}</td>
                         <td>{mov.fecha}</td>
                         <td><span className="type-badge">{mov.tipo}</span></td>
-                        <td style={{ fontWeight: 600, color: '#1E293B' }}>{mov.concepto}</td>
+                        <td style={{ fontWeight: 600 }}>{mov.concepto}</td>
                         <td className={mov.flujo === 'ingreso' ? 'amount-income' : 'amount-expense'}>
                           {mov.flujo === 'ingreso' ? '+' : '-'} {formatUSD(mov.monto)} USD
                         </td>
@@ -1169,7 +1594,7 @@ export default function InvestorDashboard({
                   ¡Inversión Activada con Éxito!
                 </h4>
                 <p style={{ color: '#64748B', fontSize: 14 }}>
-                  Colocaste {formatUSD(newInvAmountNum)} USD en {currentNewInvFund.nombre}. Ya puedes monitorearla en Mis Inversiones.
+                  Colocaste {formatUSD(newInvAmountNum)} USD en {currentNewInvFund.nombre}. Ya puedes monitorearla en Historial de Inversiones.
                 </p>
               </div>
             ) : (
@@ -1184,26 +1609,38 @@ export default function InvestorDashboard({
                 {newInvStep === 1 && (
                   <>
                     <div>
-                      <label className="bank-label" htmlFor="invFundSelect">Fondo a invertir</label>
-                      <select
-                        id="invFundSelect"
-                        className="bank-select"
-                        value={newInvFundCode}
-                        onChange={(e) => {
-                          const f = INVESTOR_FUNDS.find((item) => item.codigo === e.target.value);
-                          setNewInvFundCode(e.target.value);
-                          if (f && newInvAmountNum < f.montoMinimo) {
-                            setNewInvAmount(String(f.montoMinimo));
-                          }
-                          setNewInvError('');
-                        }}
-                      >
-                        {INVESTOR_FUNDS.map((f) => (
-                          <option key={f.codigo} value={f.codigo}>
-                            {f.nombre} ({f.rendimientoAnual}% anual • Mín {formatUSD(f.montoMinimo)})
-                          </option>
-                        ))}
-                      </select>
+                      <span className="bank-label" style={{ marginBottom: 8 }}>Plan de inversión seleccionado</span>
+                      <div className="credit-calc-summary-card" style={{ gap: 10 }}>
+                        <div className="credit-calc-summary-header" style={{ marginBottom: 0 }}>
+                          <span className="credit-calc-title" style={{ fontSize: 15 }}>
+                            {currentNewInvFund.nombre}
+                          </span>
+                          <span className="investor-fund-code">{currentNewInvFund.codigo}</span>
+                        </div>
+                        <p style={{ margin: 0, fontSize: 12.5, color: '#475569', lineHeight: 1.45 }}>
+                          {currentNewInvFund.descripcion}
+                        </p>
+                        <div className="credit-calc-summary-grid">
+                          <div className="credit-calc-item">
+                            <span className="credit-calc-lbl">Rendimiento anual</span>
+                            <span className="credit-calc-val" style={{ color: '#0000FF' }}>
+                              {currentNewInvFund.rendimientoAnual}%
+                            </span>
+                          </div>
+                          <div className="credit-calc-item">
+                            <span className="credit-calc-lbl">Plazo mínimo</span>
+                            <span className="credit-calc-val">{currentNewInvFund.plazoMinimoLabel}</span>
+                          </div>
+                          <div className="credit-calc-item">
+                            <span className="credit-calc-lbl">Monto mínimo</span>
+                            <span className="credit-calc-val">{formatUSD(currentNewInvFund.montoMinimo)} USD</span>
+                          </div>
+                          <div className="credit-calc-item">
+                            <span className="credit-calc-lbl">Pagos</span>
+                            <span className="credit-calc-val">{currentNewInvFund.frecuenciaPago}</span>
+                          </div>
+                        </div>
+                      </div>
                     </div>
 
                     <div>
@@ -1234,13 +1671,6 @@ export default function InvestorDashboard({
                           onClick={() => setNewInvOrigin('billetera')}
                         >
                           Mi Billetera ({formatUSD(walletBalance)})
-                        </button>
-                        <button
-                          type="button"
-                          className={`credit-plazo-pill ${newInvOrigin === 'transferencia' ? 'active' : ''}`}
-                          onClick={() => setNewInvOrigin('transferencia')}
-                        >
-                          Transferencia Directa
                         </button>
                       </div>
                     </div>
@@ -1433,6 +1863,9 @@ export default function InvestorDashboard({
                   className="bank-btn bank-btn-secondary"
                   style={{ flex: 1 }}
                   onClick={() => {
+                    setWithdrawSource('inversion');
+                    setWithdrawInvestmentId(selectedInvestment.id);
+                    setWithdrawError('');
                     setSelectedInvestment(null);
                     setWithdrawModalOpen(true);
                   }}
@@ -1482,10 +1915,14 @@ export default function InvestorDashboard({
                   <Check size={30} strokeWidth={2.5} />
                 </div>
                 <h4 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 8px' }}>
-                  ¡Solicitud de Retiro Enviada!
+                  {withdrawSource === 'rendimientos' && withdrawYieldTarget === 'billetera'
+                    ? '¡Ganancias Pasadas a Mi Billetera!'
+                    : '¡Solicitud de Retiro Enviada!'}
                 </h4>
                 <p style={{ color: '#64748B', fontSize: 14 }}>
-                  El abono se acreditará en {withdrawalAccount?.banco || 'tu cuenta configurada'} en menos de 24 horas hábiles.
+                  {withdrawSource === 'rendimientos' && withdrawYieldTarget === 'billetera'
+                    ? 'Tus ganancias fueron acreditadas de inmediato en tu saldo disponible de Mi Billetera.'
+                    : `El abono se acreditará en ${withdrawalAccount?.banco || 'tu cuenta configurada'} en menos de 24 horas hábiles.`}
                 </p>
               </div>
             ) : (
@@ -1499,23 +1936,126 @@ export default function InvestorDashboard({
 
                 <div>
                   <label className="bank-label">Origen del retiro</label>
-                  <div className="credit-plazo-pills-row">
+                  <div className="credit-plazo-pills-row" style={{ flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       className={`credit-plazo-pill ${withdrawSource === 'billetera' ? 'active' : ''}`}
-                      onClick={() => setWithdrawSource('billetera')}
+                      onClick={() => {
+                        setWithdrawSource('billetera');
+                        setWithdrawError('');
+                      }}
                     >
                       Mi Billetera ({formatUSD(walletBalance)})
                     </button>
                     <button
                       type="button"
                       className={`credit-plazo-pill ${withdrawSource === 'rendimientos' ? 'active' : ''}`}
-                      onClick={() => setWithdrawSource('rendimientos')}
+                      onClick={() => {
+                        setWithdrawSource('rendimientos');
+                        setWithdrawError('');
+                      }}
                     >
                       Ganancias ({formatUSD(totalYieldEarned)})
                     </button>
+                    <button
+                      type="button"
+                      className={`credit-plazo-pill ${withdrawSource === 'inversion' ? 'active' : ''}`}
+                      onClick={() => {
+                        setWithdrawSource('inversion');
+                        setWithdrawError('');
+                      }}
+                    >
+                      Inversiones ({formatUSD(activeCapital)})
+                    </button>
                   </div>
                 </div>
+
+                {withdrawSource === 'rendimientos' && (
+                  <div>
+                    <label className="bank-label">Destino de las ganancias</label>
+                    <div className="credit-plazo-pills-row">
+                      <button
+                        type="button"
+                        className={`credit-plazo-pill ${withdrawYieldTarget === 'banco' ? 'active' : ''}`}
+                        onClick={() => {
+                          setWithdrawYieldTarget('banco');
+                          setWithdrawError('');
+                        }}
+                      >
+                        Cuenta Bancaria
+                      </button>
+                      <button
+                        type="button"
+                        className={`credit-plazo-pill ${withdrawYieldTarget === 'billetera' ? 'active' : ''}`}
+                        onClick={() => {
+                          setWithdrawYieldTarget('billetera');
+                          setWithdrawError('');
+                        }}
+                      >
+                        Pasar a Mi Billetera
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {withdrawSource === 'inversion' && (
+                  <>
+                    <div>
+                      <label className="bank-label" htmlFor="withdrawInvestmentSelect">
+                        Selecciona la inversión activa
+                      </label>
+                      {activeInvestments.length === 0 ? (
+                        <div className="credit-field-error">
+                          <AlertCircle size={15} style={{ flexShrink: 0 }} />
+                          <span>No tienes inversiones activas disponibles para retirar.</span>
+                        </div>
+                      ) : (
+                        <select
+                          id="withdrawInvestmentSelect"
+                          className="bank-select"
+                          value={selectedWithdrawInvestment?.id || ''}
+                          onChange={(e) => {
+                            setWithdrawInvestmentId(e.target.value);
+                            setWithdrawError('');
+                          }}
+                        >
+                          {activeInvestments.map((inv) => (
+                            <option key={inv.id} value={inv.id}>
+                              {inv.nombreFondo} — Disponible: {formatUSD(inv.capitalInvertido)} USD
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+
+                    <div
+                      role="alert"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 10,
+                        padding: '11px 13px',
+                        borderRadius: 12,
+                        backgroundColor: '#FFFBEB',
+                        border: '1px solid #FCD34D',
+                        color: '#92400E',
+                        fontSize: 12.5,
+                        lineHeight: 1.45
+                      }}
+                    >
+                      <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1, color: '#D97706' }} />
+                      <div>
+                        <strong>Advertencia de comisión:</strong> Al retirar capital de una inversión activa se cobrará una comisión del <strong>5%</strong> sobre el monto retirado.
+                        {Number(withdrawAmount) > 0 && (
+                          <div style={{ marginTop: 4, fontWeight: 600 }}>
+                            Comisión (5%): {formatUSD((Number(withdrawAmount) || 0) * INVESTMENT_WITHDRAWAL_FEE_RATE)} • Neto a recibir:{' '}
+                            {formatUSD((Number(withdrawAmount) || 0) * (1 - INVESTMENT_WITHDRAWAL_FEE_RATE))} USD
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
 
                 <div>
                   <label className="bank-label" htmlFor="withdrawAmountInput">Monto a retirar (USD)</label>
@@ -1535,30 +2075,49 @@ export default function InvestorDashboard({
                   />
                 </div>
 
-                <div className="credit-calc-summary-card">
-                  <div className="credit-calc-summary-header">
-                    <span className="credit-calc-title">Cuenta Bancaria Destino</span>
-                    <button
-                      type="button"
-                      className="action-link-btn"
-                      onClick={() => {
-                        setWithdrawModalOpen(false);
-                        if (typeof onOpenWithdrawalConfig === 'function') onOpenWithdrawalConfig();
-                      }}
-                    >
-                      Cambiar
-                    </button>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <Building2 size={18} color="#0000FF" />
-                    <div style={{ fontSize: 13 }}>
-                      <strong style={{ display: 'block', color: '#0F172A' }}>{withdrawalAccount?.banco || 'Banco de Venezuela'}</strong>
-                      <span style={{ color: '#64748B' }}>
-                        {withdrawalAccount?.tipo || 'Cuenta Corriente'} • {withdrawalAccount?.numero || '0102-0000-00-0000123456'}
-                      </span>
+                {withdrawSource === 'rendimientos' && withdrawYieldTarget === 'billetera' ? (
+                  <div className="credit-calc-summary-card">
+                    <div className="credit-calc-summary-header">
+                      <span className="credit-calc-title">Destino: Mi Billetera</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <Wallet size={18} color="#0000FF" />
+                      <div style={{ fontSize: 13 }}>
+                        <strong style={{ display: 'block' }}>
+                          Saldo actual: {formatUSD(walletBalance)} USD
+                        </strong>
+                        <span style={{ color: '#64748B' }}>
+                          Se acreditará al instante y sin comisiones en tu billetera.
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="credit-calc-summary-card">
+                    <div className="credit-calc-summary-header">
+                      <span className="credit-calc-title">Cuenta Bancaria Destino</span>
+                      <button
+                        type="button"
+                        className="action-link-btn"
+                        onClick={() => {
+                          setWithdrawModalOpen(false);
+                          if (typeof onOpenWithdrawalConfig === 'function') onOpenWithdrawalConfig();
+                        }}
+                      >
+                        Cambiar
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <Building2 size={18} color="#0000FF" />
+                      <div style={{ fontSize: 13 }}>
+                        <strong style={{ display: 'block' }}>{withdrawalAccount?.banco || 'Banco de Venezuela'}</strong>
+                        <span style={{ color: '#64748B' }}>
+                          {withdrawalAccount?.tipo || 'Cuenta Corriente'} • {withdrawalAccount?.numero || '0102-0000-00-0000123456'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <div style={{ display: 'flex', gap: 12 }}>
                   <button
@@ -1574,7 +2133,9 @@ export default function InvestorDashboard({
                     className="bank-btn bank-btn-primary"
                     style={{ flex: 1.5 }}
                   >
-                    Confirmar Retiro
+                    {withdrawSource === 'rendimientos' && withdrawYieldTarget === 'billetera'
+                      ? 'Pasar a Mi Billetera'
+                      : 'Confirmar Retiro'}
                   </button>
                 </div>
               </form>
@@ -1626,6 +2187,39 @@ export default function InvestorDashboard({
                     <span>{depositError}</span>
                   </div>
                 )}
+
+                <div>
+                  <label className="bank-label" htmlFor="depMethodSelect">Método de pago:</label>
+                  <select
+                    id="depMethodSelect"
+                    className="bank-select"
+                    value={depositMethod}
+                    onChange={(e) => setDepositMethod(e.target.value)}
+                  >
+                    <option value="pagomovil">Pagomóvil</option>
+                    <option value="transferencia">Transferencia Bancaria</option>
+                  </select>
+                </div>
+
+                <div className="credit-calc-summary-card" style={{ gap: 6 }}>
+                  <div className="credit-calc-summary-header" style={{ marginBottom: 4 }}>
+                    <span className="credit-calc-title">Datos bancarios:</span>
+                  </div>
+                  {depositMethod === 'pagomovil' ? (
+                    <div style={{ fontSize: 13.5, lineHeight: 1.65 }}>
+                      <div><strong>Rif:</strong> V-12345678-9</div>
+                      <div><strong>Banco:</strong> 0108 (Provincial)</div>
+                      <div><strong>Teléfono:</strong> 04123807072</div>
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 13.5, lineHeight: 1.65 }}>
+                      <div><strong>Titular:</strong> Astro Bank C.A.</div>
+                      <div><strong>Rif:</strong> V-12345678-9</div>
+                      <div><strong>Banco:</strong> 0108 (BBVA Provincial)</div>
+                      <div><strong>Cuenta Corriente:</strong> 0108-0001-01-0100123456</div>
+                    </div>
+                  )}
+                </div>
 
                 <div>
                   <label className="bank-label" htmlFor="depBankSelect">Banco emisor</label>
@@ -1701,94 +2295,210 @@ export default function InvestorDashboard({
       )}
 
       {/* ===================================================
-          MODAL #10: VISTA PREVIA ESTADO DE CUENTA IMPRIMIBLE
+          MODAL #10: ESTADO DE CUENTA Y COMPROBANTE PDF
          =================================================== */}
-      {statementModalOpen && (
-        <div className="dashboard-modal-overlay">
-          <div className="dashboard-modal-card credit-solicitar-modal-card">
-            <div className="dashboard-modal-header">
-              <div>
-                <h3 className="dashboard-modal-title">Estado de Cuenta — {reportPeriod}</h3>
-                <p style={{ fontSize: 12.5, color: '#64748B', margin: '3px 0 0' }}>
-                  Titular: {currentUser?.nombre || 'Inversionista Astro Bank'}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="dashboard-modal-close"
-                onClick={() => setStatementModalOpen(false)}
-                aria-label="Cerrar"
-              >
-                <X size={20} />
-              </button>
-            </div>
+      {statementModalOpen && (() => {
+        const statementMovements = movements.filter((mov) => {
+          if (statementMonth === 'todos') return true;
+          const parts = String(mov.fecha || '').split('/');
+          const movMonthKey = parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : '';
+          return movMonthKey === statementMonth;
+        });
 
-            <div className="credit-calc-summary-card">
-              <div className="credit-calc-summary-grid">
-                <div className="credit-calc-item">
-                  <span className="credit-calc-lbl">Capital Activo</span>
-                  <span className="credit-calc-val">{formatUSD(activeCapital)} USD</span>
-                </div>
-                <div className="credit-calc-item">
-                  <span className="credit-calc-lbl">Saldo Billetera</span>
-                  <span className="credit-calc-val">{formatUSD(walletBalance)} USD</span>
-                </div>
-                <div className="credit-calc-item">
-                  <span className="credit-calc-lbl">Rendimientos Acumulados</span>
-                  <span className="credit-calc-val" style={{ color: '#16A34A' }}>+{formatUSD(totalYieldEarned)} USD</span>
-                </div>
-                <div className="credit-calc-item">
-                  <span className="credit-calc-lbl">Perfil de Riesgo</span>
-                  <span className="credit-calc-val">{recommendedRisk}</span>
-                </div>
-              </div>
-            </div>
+        const selectedMonthLabel =
+          statementMonth === 'todos'
+            ? 'Últimos 3 meses (Todos)'
+            : recentMonths.find((rm) => rm.value === statementMonth)?.label || statementMonth;
 
-            <div style={{ maxHeight: 210, overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: 10 }}>
-              <table className="dashboard-table">
-                <thead>
+        const handleDownloadStatementPdf = () => {
+          const printWin = window.open('', '_blank', 'width=860,height=700');
+          if (!printWin) return;
+          const rowsHtml = statementMovements.length === 0
+            ? '<tr><td colspan="5" style="text-align:center;padding:18px;color:#64748B;">Sin movimientos registrados en este mes.</td></tr>'
+            : statementMovements
+                .map(
+                  (m) => `
                   <tr>
-                    <th>FECHA</th>
-                    <th>TIPO</th>
-                    <th>MONTO</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {movements.map((m) => (
-                    <tr key={m.id}>
-                      <td>{m.fecha}</td>
-                      <td>{m.tipo}</td>
-                      <td className={m.flujo === 'ingreso' ? 'amount-income' : 'amount-expense'}>
-                        {m.flujo === 'ingreso' ? '+' : '-'} {formatUSD(m.monto)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                    <td style="font-family:monospace;font-weight:700;">${m.id}</td>
+                    <td>${m.fecha}</td>
+                    <td>${m.tipo}</td>
+                    <td>${m.concepto}</td>
+                    <td style="text-align:right;font-weight:700;color:${m.flujo === 'ingreso' ? '#15803D' : '#DC2626'};">
+                      ${m.flujo === 'ingreso' ? '+' : '-'} ${formatUSD(m.monto)}
+                    </td>
+                  </tr>`
+                )
+                .join('');
 
-            <div style={{ display: 'flex', gap: 12 }}>
-              <button
-                type="button"
-                className="bank-btn bank-btn-secondary"
-                style={{ flex: 1 }}
-                onClick={() => window.print()}
-              >
-                Imprimir / PDF
-              </button>
-              <button
-                type="button"
-                className="bank-btn bank-btn-primary"
-                style={{ flex: 1 }}
-                onClick={handleDownloadCsv}
-              >
-                <Download size={16} />
-                <span>Descargar CSV</span>
-              </button>
+          printWin.document.write(`
+            <!DOCTYPE html>
+            <html lang="es">
+              <head>
+                <meta charset="UTF-8" />
+                <title>Estado de Cuenta - ${selectedMonthLabel}</title>
+                <style>
+                  body { font-family: system-ui, -apple-system, sans-serif; color: #0F172A; margin: 32px; }
+                  .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0000FF; padding-bottom: 14px; margin-bottom: 20px; }
+                  .brand { font-size: 22px; font-weight: 800; color: #0000FF; }
+                  .meta { font-size: 12.5px; color: #475569; margin-top: 4px; }
+                  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 22px; }
+                  .box { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px 14px; }
+                  .box span { display: block; font-size: 11.5px; color: #64748B; margin-bottom: 4px; }
+                  .box strong { font-size: 16px; color: #0F172A; }
+                  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+                  th { text-align: left; background: #F1F5F9; padding: 9px 10px; border-bottom: 1px solid #CBD5E1; font-size: 11px; text-transform: uppercase; color: #475569; }
+                  td { padding: 9px 10px; border-bottom: 1px solid #E2E8F0; }
+                  .footer { margin-top: 24px; font-size: 11px; color: #64748B; text-align: center; }
+                </style>
+              </head>
+              <body>
+                <div class="header">
+                  <div>
+                    <div class="brand">Astro Bank</div>
+                    <div class="meta">Comprobante Oficial de Estado de Cuenta • Inversionista</div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div style="font-weight:700;font-size:14px;">${selectedMonthLabel}</div>
+                    <div class="meta">Titular: ${currentUser?.nombre || 'Inversionista Astro Bank'}</div>
+                    <div class="meta">Emitido: ${new Date().toLocaleDateString('es-VE')}</div>
+                  </div>
+                </div>
+                <div class="summary">
+                  <div class="box"><span>Saldo en Billetera</span><strong>${formatUSD(walletBalance)}</strong></div>
+                  <div class="box"><span>Capital Activo</span><strong>${formatUSD(activeCapital)}</strong></div>
+                  <div class="box"><span>Billetera de Rendimiento</span><strong style="color:#15803D;">+${formatUSD(totalYieldEarned)}</strong></div>
+                </div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Referencia</th>
+                      <th>Fecha</th>
+                      <th>Tipo</th>
+                      <th>Descripción</th>
+                      <th style="text-align:right;">Monto</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+                <div class="footer">Documento generado electrónicamente por Astro Bank • Uso informativo y de respaldo.</div>
+              </body>
+            </html>
+          `);
+          printWin.document.close();
+          printWin.focus();
+          printWin.print();
+        };
+
+        return (
+          <div className="dashboard-modal-overlay">
+            <div className="dashboard-modal-card credit-solicitar-modal-card">
+              <div className="dashboard-modal-header">
+                <div>
+                  <h3 className="dashboard-modal-title">Estado de Cuenta — {selectedMonthLabel}</h3>
+                  <p style={{ fontSize: 12.5, color: '#64748B', margin: '3px 0 0' }}>
+                    Titular: {currentUser?.nombre || 'Inversionista Astro Bank'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="dashboard-modal-close"
+                  onClick={() => setStatementModalOpen(false)}
+                  aria-label="Cerrar"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div>
+                <label className="bank-label" htmlFor="statementMonthSelect">Mes del comprobante</label>
+                <select
+                  id="statementMonthSelect"
+                  className="bank-select"
+                  value={statementMonth}
+                  onChange={(e) => setStatementMonth(e.target.value)}
+                >
+                  <option value="todos">Últimos 3 meses (Todos)</option>
+                  {recentMonths.map((rm) => (
+                    <option key={rm.value} value={rm.value}>
+                      {rm.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="credit-calc-summary-card">
+                <div className="credit-calc-summary-grid">
+                  <div className="credit-calc-item">
+                    <span className="credit-calc-lbl">Capital Activo</span>
+                    <span className="credit-calc-val">{formatUSD(activeCapital)}</span>
+                  </div>
+                  <div className="credit-calc-item">
+                    <span className="credit-calc-lbl">Saldo Billetera</span>
+                    <span className="credit-calc-val">{formatUSD(walletBalance)}</span>
+                  </div>
+                  <div className="credit-calc-item">
+                    <span className="credit-calc-lbl">Rendimientos Acumulados</span>
+                    <span className="credit-calc-val" style={{ color: '#16A34A' }}>+{formatUSD(totalYieldEarned)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ maxHeight: 210, overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: 10 }}>
+                <table className="dashboard-table">
+                  <thead>
+                    <tr>
+                      <th>FECHA</th>
+                      <th>TIPO</th>
+                      <th>DESCRIPCIÓN</th>
+                      <th>MONTO</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {statementMovements.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} style={{ textAlign: 'center', color: '#64748B', padding: '18px 10px' }}>
+                          No hay movimientos en el mes seleccionado.
+                        </td>
+                      </tr>
+                    ) : (
+                      statementMovements.map((m) => (
+                        <tr key={m.id}>
+                          <td>{m.fecha}</td>
+                          <td>{m.tipo}</td>
+                          <td>{m.concepto}</td>
+                          <td className={m.flujo === 'ingreso' ? 'amount-income' : 'amount-expense'}>
+                            {m.flujo === 'ingreso' ? '+' : '-'} {formatUSD(m.monto)}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div style={{ display: 'flex', gap: 12 }}>
+                <button
+                  type="button"
+                  className="bank-btn bank-btn-secondary"
+                  style={{ flex: 1 }}
+                  onClick={() => setStatementModalOpen(false)}
+                >
+                  Cerrar
+                </button>
+                <button
+                  type="button"
+                  className="bank-btn bank-btn-primary"
+                  style={{ flex: 1.5 }}
+                  onClick={handleDownloadStatementPdf}
+                >
+                  <Download size={16} />
+                  <span>Descargar Comprobante (PDF)</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </>
   );
 }

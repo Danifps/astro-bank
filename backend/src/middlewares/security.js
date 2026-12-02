@@ -4,7 +4,6 @@ import mongoose from 'mongoose';
 import { BlacklistedAddress } from '../models/BlacklistedAddress.js';
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const SESSION_TTL_MS = 10 * 60 * 1000; // 10 minutos máximos de sesión activa
 const SESSION_COOKIE_NAME = 'astro_session';
 const LOGIN_FAILURE_LIMIT = 5;
 const LOGIN_FAILURE_WINDOW_MS = 15 * 60 * 1000;
@@ -302,14 +301,17 @@ export async function clearFailedLoginAttempts(req) {
   });
 }
 
-export function setSessionCookie(res, token, maxAge = SESSION_TTL_MS) {
-  res.cookie(SESSION_COOKIE_NAME, token, {
+export function setSessionCookie(res, token, maxAge = null) {
+  const options = {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'strict',
-    maxAge,
     path: '/api'
-  });
+  };
+  if (typeof maxAge === 'number' && maxAge > 0) {
+    options.maxAge = maxAge;
+  }
+  res.cookie(SESSION_COOKIE_NAME, token, options);
 }
 
 export function clearSessionCookie(res) {
@@ -333,16 +335,18 @@ export function requireTrustedOrigin(req, res, next) {
 }
 
 /**
- * Firma y verifica tokens de sesión con expiración estricta de 10 minutos.
+ * Firma y verifica tokens de sesión sin límite de expiración por tiempo
+ * (salvo que se indique explícitamente un ttlMs, como en retos 2FA).
  * El token incluye la IP del cliente para prevenir robo y reutilización.
  */
-export function createSessionToken(userPayload, clientIp, ttlMs = SESSION_TTL_MS) {
+export function createSessionToken(userPayload, clientIp, ttlMs = null) {
   const iat = Date.now();
-  const exp = iat + ttlMs;
+  const hasTtl = typeof ttlMs === 'number' && ttlMs > 0;
+  const exp = hasTtl ? iat + ttlMs : null;
   const payload = {
     ...userPayload,
     iat,
-    exp,
+    ...(hasTtl ? { exp } : {}),
     _ip: clientIp || 'unknown'
   };
 
@@ -356,7 +360,7 @@ export function createSessionToken(userPayload, clientIp, ttlMs = SESSION_TTL_MS
   return {
     token: `${encodedPayload}.${signature}`,
     expiresAt: exp,
-    sessionDurationMs: ttlMs
+    sessionDurationMs: hasTtl ? ttlMs : null
   };
 }
 
@@ -386,7 +390,7 @@ export function verifySessionToken(token, clientIp) {
 
   try {
     const payload = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8'));
-    if (!payload?.exp || Date.now() >= payload.exp) {
+    if (typeof payload?.exp === 'number' && Date.now() >= payload.exp) {
       return { valid: false, reason: 'expired' };
     }
     // Verificar que el token se use desde la misma IP con la que fue creado
@@ -413,7 +417,7 @@ export function requireActiveSession(req, res, next) {
       ok: false,
       expired: result.reason === 'expired',
       mensaje: result.reason === 'expired'
-        ? 'Tu sesión expiró al alcanzar el tiempo máximo de 10 minutos. Inicia sesión nuevamente.'
+        ? 'Tu sesión expiró. Inicia sesión nuevamente.'
         : isIpMismatch
           ? 'Token inválido: tu sesión fue iniciada desde una dirección IP diferente.'
           : 'Sesión inválida o no autorizada.'

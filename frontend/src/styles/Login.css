@@ -341,3 +341,59 @@
   color: #64748B;
   font-weight: 500;
 }
+
+/* Portal Interno de Oficina (Analista / Administrador) con video corporativo de fondo */
+.staff-login-page {
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  background-color: #0B1324;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.staff-login-bg-video {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+  filter: saturate(0.85) contrast(1.05);
+}
+
+.staff-login-bg-overlay {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(10, 18, 36, 0.84) 0%,
+    rgba(15, 23, 42, 0.72) 50%,
+    rgba(12, 30, 62, 0.82) 100%
+  );
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.staff-login-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 440px;
+  background-color: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 25px 60px rgba(2, 6, 23, 0.48);
+  padding: 32px 28px;
+  box-sizing: border-box;
+}

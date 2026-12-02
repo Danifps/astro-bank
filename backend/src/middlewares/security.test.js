@@ -78,11 +78,11 @@ test('sets the authentication cookie HttpOnly, SameSite strict and Secure in pro
   assert.equal(cookieOptions.httpOnly, true);
   assert.equal(cookieOptions.secure, true);
   assert.equal(cookieOptions.sameSite, 'strict');
-  assert.equal(cookieOptions.maxAge, 10 * 60 * 1000);
+  assert.equal(cookieOptions.maxAge, undefined);
   assert.equal(cookieOptions.path, '/api');
 });
 
-test('expires the signed session exactly ten minutes after login', () => {
+test('creates a signed session without time expiration by default', () => {
   const previousSecret = process.env.SESSION_SECRET;
   process.env.SESSION_SECRET = 'test-session-secret-with-more-than-32-characters';
 
@@ -90,8 +90,9 @@ test('expires the signed session exactly ten minutes after login', () => {
     const session = createSessionToken({ usuario: 'test-user' }, '127.0.0.1');
     const verification = verifySessionToken(session.token, '127.0.0.1');
 
-    assert.equal(session.sessionDurationMs, 10 * 60 * 1000);
-    assert.equal(session.expiresAt - verification.payload.iat, 10 * 60 * 1000);
+    assert.equal(session.sessionDurationMs, null);
+    assert.equal(session.expiresAt, null);
+    assert.equal(verification.payload.exp, undefined);
     assert.equal(verification.valid, true);
   } finally {
     if (previousSecret === undefined) {

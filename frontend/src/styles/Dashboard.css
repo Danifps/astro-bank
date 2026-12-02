@@ -1732,7 +1732,11 @@
 }
 
 .credito-btn-solicitar {
-  padding: 13px 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 28px;
   background-color: #0000FF;
   color: #FFFFFF;
   border: none;
@@ -2703,10 +2707,18 @@
   color: #FFFFFF !important;
 }
 
+.dark-theme .dashboard-nav-item:hover .dashboard-nav-icon {
+  color: #FFFFFF !important;
+}
+
 .dark-theme .dashboard-nav-item.active {
   background-color: #0000FF !important;
   color: #FFFFFF !important;
   box-shadow: 0 4px 14px rgba(0, 0, 255, 0.35) !important;
+}
+
+.dark-theme .dashboard-nav-item.active .dashboard-nav-icon {
+  color: #FFFFFF !important;
 }
 
 .dark-theme .dashboard-sidebar-user-card {
@@ -2716,6 +2728,10 @@
 
 .dark-theme .dashboard-user-name-text {
   color: #F8FAFC !important;
+}
+
+.dark-theme .dashboard-user-type-tag {
+  color: #93C5FD !important;
 }
 
 .dark-theme .dashboard-sidebar-logout-btn {
@@ -3333,7 +3349,44 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-width: 190px;
+  min-width: 210px;
+}
+
+.investor-wallet-actions .credito-btn-solicitar,
+.investor-wallet-actions .investor-withdraw-outline-btn {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.investor-wallet-lines {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.investor-wallet-lines .credito-line-item {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background-color: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  gap: 6px;
+}
+
+.investor-wallet-lines .credito-line-amount {
+  font-size: 26px;
+}
+
+.dark-theme .investor-wallet-lines .credito-line-item {
+  background-color: rgba(30, 41, 59, 0.55);
+  border-color: #1E293B;
+}
+
+@media (max-width: 1100px) {
+  .investor-wallet-lines {
+    grid-template-columns: 1fr;
+  }
 }
 
 .investor-withdraw-outline-btn {
@@ -3383,31 +3436,35 @@
 
 .investor-funds-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: 1fr;
+  gap: 16px;
   margin-top: 22px;
-}
-
-@media (max-width: 900px) {
-  .investor-funds-grid {
-    grid-template-columns: 1fr;
-  }
+  width: 100%;
 }
 
 .investor-fund-card {
+  width: 100%;
   background-color: #FFFFFF;
   border: 1.5px solid #E2E8F0;
   border-radius: 16px;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  padding: 20px 24px;
+  display: grid;
+  grid-template-columns: minmax(240px, 1.35fr) minmax(360px, 2fr) auto;
+  align-items: center;
+  gap: 22px;
+  box-sizing: border-box;
   transition: all 0.2s ease;
 }
 
 .investor-fund-card:hover {
   border-color: #CBD5E1;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+.investor-fund-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .investor-fund-card.recommended {
@@ -3477,9 +3534,9 @@
 
 .investor-fund-metrics {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-  padding: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 14px 16px;
   background-color: #F8FAFC;
   border-radius: 12px;
   border: 1px solid #F1F5F9;
@@ -3488,7 +3545,7 @@
 .investor-fund-metrics > div {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .investor-fund-metrics span {
@@ -3507,10 +3564,32 @@
 }
 
 .investor-fund-actions {
-  display: grid;
-  grid-template-columns: 1fr 1.3fr;
-  gap: 10px;
-  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 155px;
+}
+
+@media (max-width: 1100px) {
+  .investor-fund-card {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .investor-fund-actions {
+    flex-direction: row;
+    min-width: 0;
+  }
+
+  .investor-fund-actions .bank-btn {
+    flex: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .investor-fund-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .investor-statement-banner {
@@ -3753,9 +3832,168 @@
   color: #FFFFFF !important;
 }
 
+.estado-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.estado-badge.aprobado,
+.estado-badge.activa {
+  background-color: #DCFCE7;
+  color: #15803D;
+  border: 1px solid #BBF7D0;
+}
+
+.estado-badge.finalizada {
+  background-color: #EEF2FF;
+  color: #3730A3;
+  border: 1px solid #C7D2FE;
+}
+
+.estado-badge.enviado {
+  background-color: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+}
+
 .estado-badge.rechazado {
   background-color: #FEE2E2;
   color: #991B1B;
+  border: 1px solid #FECACA;
+}
+
+.dark-theme .estado-badge.aprobado,
+.dark-theme .estado-badge.activa {
+  background-color: rgba(22, 163, 74, 0.2);
+  color: #86EFAC;
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.dark-theme .estado-badge.finalizada {
+  background-color: rgba(99, 102, 241, 0.2);
+  color: #C7D2FE;
+  border-color: rgba(129, 140, 248, 0.35);
+}
+
+.dark-theme .estado-badge.enviado {
+  background-color: rgba(245, 158, 11, 0.2);
+  color: #FDE68A;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+/* Clases utilitarias para texto/tarjetas adaptables a modo oscuro */
+.investor-rate-text {
+  color: #0000FF;
+}
+
+.dark-theme .investor-rate-text {
+  color: #93C5FD !important;
+}
+
+.investor-proj-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background-color: #F8FAFC;
+  border: 1px solid #E2E8F0;
+}
+
+.investor-proj-card-label {
+  font-size: 12px;
+  color: #64748B;
+  display: block;
+}
+
+.investor-proj-card-val {
+  font-size: 18px;
+  color: #0F172A;
+}
+
+.investor-proj-card-green {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background-color: #F0FDF4;
+  border: 1px solid #BBF7D0;
+}
+
+.investor-proj-card-green .investor-proj-card-label {
+  color: #166534;
+}
+
+.investor-proj-card-green .investor-proj-card-val {
+  color: #15803D;
+}
+
+.dark-theme .investor-proj-card {
+  background-color: #18202F !important;
+  border-color: #283347 !important;
+}
+
+.dark-theme .investor-proj-card-label {
+  color: #94A3B8 !important;
+}
+
+.dark-theme .investor-proj-card-val {
+  color: #F8FAFC !important;
+}
+
+.dark-theme .investor-proj-card-green {
+  background-color: rgba(22, 163, 74, 0.16) !important;
+  border-color: rgba(34, 197, 94, 0.35) !important;
+}
+
+.dark-theme .investor-proj-card-green .investor-proj-card-label,
+.dark-theme .investor-proj-card-green .investor-proj-card-val {
+  color: #86EFAC !important;
+}
+
+.dark-theme .dashboard-table td {
+  color: #E2E8F0 !important;
+}
+
+.dark-theme .dashboard-table td.amount-income {
+  color: #4ADE80 !important;
+}
+
+.dark-theme .dashboard-table td.amount-expense {
+  color: #F87171 !important;
+}
+
+.dark-theme .dashboard-table td.investor-rate-text {
+  color: #93C5FD !important;
+}
+
+.dark-theme .type-badge {
+  background-color: rgba(59, 130, 246, 0.18) !important;
+  color: #93C5FD !important;
+}
+
+.dark-theme .action-link-btn {
+  color: #93C5FD !important;
+}
+
+.dark-theme .credit-calc-summary-card {
+  background-color: #18202F !important;
+  border-color: #283347 !important;
+}
+
+.dark-theme .credit-calc-title,
+.dark-theme .credit-calc-val {
+  color: #F8FAFC !important;
+}
+
+.dark-theme .credit-calc-lbl {
+  color: #94A3B8 !important;
+}
+
+.dark-theme .dashboard-modal-card p,
+.dark-theme .dashboard-modal-card .credit-field-hint {
+  color: #CBD5E1;
 }
 
 /* ========================================================

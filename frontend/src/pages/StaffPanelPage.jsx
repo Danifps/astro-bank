@@ -28,13 +28,15 @@ import {
   PiggyBank,
   Sliders,
   FileText,
-  UserCheck
+  UserCheck,
+  DollarSign
 } from 'lucide-react';
 import logotipoImg from '../assets/logotipo.png';
 import logoPhotoroomImg from '../assets/logo-Photoroom.png';
 import AnalystWorkspace from '../components/AnalystWorkspace';
 import AdminWorkspace from '../components/AdminWorkspace';
-import { staffService, STAFF_MAX_SESSION_MS } from '../services/staffService';
+import { staffService } from '../services/staffService';
+import { getInitialCurrency, saveCurrencyPreference } from '../utils/currencyFormat';
 import '../styles/Dashboard.css';
 
 export default function StaffPanelPage() {
@@ -52,6 +54,15 @@ export default function StaffPanelPage() {
       return 'light';
     }
   });
+  const [currency, setCurrency] = useState(getInitialCurrency);
+
+  const toggleCurrency = () => {
+    setCurrency((prev) => {
+      const next = prev === 'USD' ? 'BS' : 'USD';
+      saveCurrencyPreference(next);
+      return next;
+    });
+  };
 
   // Workspace del analista en vivo desde MongoDB
   const [workspace, setWorkspace] = useState({
@@ -141,7 +152,7 @@ export default function StaffPanelPage() {
     }
   }, [isAdmin]);
 
-  // Verificación estricta de sesión, rol e inactividad corta (15 min)
+  // Verificación de sesión y rol en el servidor
   useEffect(() => {
     if (!staffUser || (staffUser.debeCambiarClave && staffUser.estadoCuenta === 'pendiente')) {
       navigate('/acceso-staff', { replace: true });
@@ -153,20 +164,7 @@ export default function StaffPanelPage() {
       navigate('/acceso-staff?expired=1', { replace: true });
     };
 
-    let inactivityTimer = setTimeout(expireSession, STAFF_MAX_SESSION_MS);
-    const resetInactivity = () => {
-      clearTimeout(inactivityTimer);
-      inactivityTimer = setTimeout(expireSession, STAFF_MAX_SESSION_MS);
-    };
-
-    const activityEvents = ['mousedown', 'keydown', 'scroll', 'touchstart'];
-    activityEvents.forEach((evt) => window.addEventListener(evt, resetInactivity, { passive: true }));
-
     const verifyServerSession = async () => {
-      if (Date.now() >= staffUser.expiresAt) {
-        expireSession();
-        return;
-      }
       const res = await staffService.verifySession();
       if (!res.ok) {
         expireSession();
@@ -180,9 +178,7 @@ export default function StaffPanelPage() {
     const intervalId = setInterval(verifyServerSession, 30000);
 
     return () => {
-      clearTimeout(inactivityTimer);
       clearInterval(intervalId);
-      activityEvents.forEach((evt) => window.removeEventListener(evt, resetInactivity));
     };
   }, [staffUser, navigate, loadData]);
 
@@ -296,7 +292,7 @@ export default function StaffPanelPage() {
         {
           id: 'notif-session',
           titulo: 'Sesión administrativa con 2FA activo',
-          mensaje: `Tiempo de expiración configurado: ${adminData?.config?.sistema?.sesionExpiracionMin || 30} min.`,
+          mensaje: 'Sesión activa sin límite de expiración por tiempo.',
           tiempo: 'Seguridad'
         }
       ]
@@ -320,7 +316,7 @@ export default function StaffPanelPage() {
         {
           id: 'notif-session',
           titulo: 'Política de sesión segura activa',
-          mensaje: 'Tu sesión de oficina cierra automáticamente tras 15 minutos de inactividad.',
+          mensaje: 'Tu sesión de oficina permanece activa mientras no cierres sesión.',
           tiempo: 'Seguridad'
         }
       ];
@@ -604,6 +600,24 @@ export default function StaffPanelPage() {
             <button
               type="button"
               className="dashboard-theme-toggle-btn"
+              onClick={toggleCurrency}
+              title={
+                currency === 'USD'
+                  ? 'Mostrando en Dólares (USD) • Cambiar a Bolívares (Bs)'
+                  : 'Mostrando en Bolívares (Bs) • Cambiar a Dólares (USD)'
+              }
+              aria-label={currency === 'USD' ? 'Cambiar moneda a Bolívares' : 'Cambiar moneda a Dólares'}
+            >
+              {currency === 'USD' ? (
+                <DollarSign size={19} />
+              ) : (
+                <span style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: '-0.3px' }}>Bs</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="dashboard-theme-toggle-btn"
               onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
               title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
             >
@@ -636,6 +650,7 @@ export default function StaffPanelPage() {
             <AdminWorkspace
               activeNav={activeNav}
               setActiveNav={setActiveNav}
+              currency={currency === 'BS' ? 'Bs' : 'USD'}
               adminData={adminData}
               blacklist={blacklist}
               loading={adminLoading}
@@ -660,7 +675,7 @@ export default function StaffPanelPage() {
 
           <footer className="dashboard-footer">
             <span>Astro Bank • Portal Interno de Oficina</span>
-            <span>Sesión protegida (2FA + Expiración 15m)</span>
+            <span>Sesión protegida (2FA)</span>
           </footer>
         </main>
       </div>

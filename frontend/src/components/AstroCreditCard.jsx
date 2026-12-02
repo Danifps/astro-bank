@@ -9,13 +9,15 @@ import '../styles/AstroCreditCard.css';
 export default function AstroCreditCard({
   cardNumber = '0000  0000  0000  0000',
   cardHolder = 'DANIEL MORALES',
-  expiryDate = '08/29'
+  expiryDate = '08/29',
+  variant = 'general',
+  creditLabel = ''
 }) {
   return (
     <div
-      className="astro-card-body"
+      className={`astro-card-body astro-card-variant-${variant}`}
       role="img"
-      aria-label="Tarjeta de Crédito Astro Bank"
+      aria-label={`Tarjeta de Crédito Astro Bank ${creditLabel || ''}`.trim()}
     >
       {/* 1. Fondo cósmico a todo color con rejilla y brillos holográficos */}
       <div className="astro-card-bg-gradient" />
@@ -31,7 +33,10 @@ export default function AstroCreditCard({
               <path d="M12 0L14.7 9.3L24 12L14.7 14.7L12 24L9.3 14.7L0 12L9.3 9.3L12 0Z" />
             </svg>
           </div>
-          <span className="astro-card-brand-name">Astro Bank</span>
+          <div>
+            <span className="astro-card-brand-name">Astro Bank</span>
+            {creditLabel && <span className="astro-card-credit-tag">{creditLabel}</span>}
+          </div>
         </div>
 
         {/* Símbolo Contactless / Pago sin contacto en cabecera */}

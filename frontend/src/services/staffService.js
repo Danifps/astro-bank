@@ -1,6 +1,5 @@
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 const STAFF_SESSION_KEY = 'astro_staff_user';
-export const STAFF_MAX_SESSION_MS = 15 * 60 * 1000;
 
 async function jsonRequest(url, options = {}) {
   try {
@@ -26,9 +25,7 @@ async function jsonRequest(url, options = {}) {
 
 export const staffService = {
   saveSession(usuario, authMeta = {}) {
-    const expiresAt = typeof authMeta.expiresAt === 'number'
-      ? authMeta.expiresAt
-      : Date.now() + STAFF_MAX_SESSION_MS;
+    const expiresAt = typeof authMeta.expiresAt === 'number' ? authMeta.expiresAt : null;
     const sessionData = { ...usuario, expiresAt };
     sessionStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(sessionData));
     return sessionData;
@@ -42,8 +39,7 @@ export const staffService = {
       if (
         !session ||
         !['admin', 'analista'].includes(session.rol) ||
-        typeof session.expiresAt !== 'number' ||
-        Date.now() >= session.expiresAt
+        (typeof session.expiresAt === 'number' && Date.now() >= session.expiresAt)
       ) {
         sessionStorage.removeItem(STAFF_SESSION_KEY);
         return null;

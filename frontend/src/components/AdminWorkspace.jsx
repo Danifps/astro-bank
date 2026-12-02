@@ -107,6 +107,7 @@ function MiniSparkline({ points = [], currency = 'USD' }) {
 export default function AdminWorkspace({
   activeNav,
   setActiveNav,
+  currency,
   adminData,
   blacklist,
   loading,
@@ -119,7 +120,11 @@ export default function AdminWorkspace({
   const [busyKey, setBusyKey] = useState('');
 
   // #2 Dashboard moneda
-  const [dashCurrency, setDashCurrency] = useState('USD');
+  const [dashCurrency, setDashCurrency] = useState(currency || 'USD');
+
+  useEffect(() => {
+    if (currency) setDashCurrency(currency);
+  }, [currency]);
 
   // #3 Analistas modales
   const [editingAnalyst, setEditingAnalyst] = useState(null);

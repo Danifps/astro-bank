@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Shield, Lock, KeyRound, MailCheck, AlertCircle, CheckCircle } from 'lucide-react';
+import { Shield, Lock, KeyRound, MailCheck, AlertCircle, CheckCircle, Eye, EyeOff } from 'lucide-react';
 import logotipoImg from '../assets/logotipo.png';
 import { staffService } from '../services/staffService';
 import '../styles/Login.css';
@@ -36,7 +36,7 @@ export default function StaffLoginPage() {
 
   const [error, setError] = useState(() =>
     searchParams.get('expired') === '1'
-      ? 'Tu sesión interna expiró por seguridad o inactividad. Inicia sesión nuevamente.'
+      ? 'Tu sesión interna fue cerrada. Inicia sesión nuevamente.'
       : ''
   );
   const [loading, setLoading] = useState(false);
@@ -152,28 +152,26 @@ export default function StaffLoginPage() {
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: 'linear-gradient(145deg, #F8FAFC 0%, #EEF2FF 100%)',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '24px 16px'
-      }}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: 440,
-          backgroundColor: '#FFFFFF',
-          borderRadius: 22,
-          border: '1.5px solid #E2E8F0',
-          boxShadow: '0 20px 45px rgba(15, 23, 42, 0.08)',
-          padding: '32px 28px'
-        }}
+    <div className="staff-login-page">
+      <video
+        className="staff-login-bg-video"
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="auto"
+        poster="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1600&q=80"
+        aria-hidden="true"
       >
+        <source src="/videos/staff-bg.mp4" type="video/mp4" />
+        <source
+          src="https://assets.mixkit.co/videos/4809/4809-720.mp4"
+          type="video/mp4"
+        />
+      </video>
+      <div className="staff-login-bg-overlay" aria-hidden="true" />
+
+      <div className="staff-login-card">
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 22, textAlign: 'center' }}>
           <img
             src={logotipoImg}
@@ -254,7 +252,7 @@ export default function StaffLoginPage() {
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Ocultar clave' : 'Ver clave'}
                 >
-                  {showPassword ? 'Ocultar' : 'Ver'}
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
             </div>
@@ -431,7 +429,7 @@ export default function StaffLoginPage() {
         )}
 
         <p style={{ marginTop: 20, marginBottom: 0, textAlign: 'center', fontSize: 11.5, color: '#94A3B8' }}>
-          Sesión corta automática • Sin registro público ni auto-recuperación de clave
+          Sin registro público ni auto-recuperación de clave
         </p>
       </div>
     </div>

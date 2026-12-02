@@ -14,7 +14,6 @@ import {
 } from '../middlewares/security.js';
 
 const STAFF_ROLES = new Set(['admin', 'analista']);
-const STAFF_SESSION_TTL_MS = 15 * 60 * 1000; // 15 minutos de sesión corta para personal interno
 const TWO_FA_TTL_MS = 5 * 60 * 1000;
 const ACCOUNT_LOCK_MS = 15 * 60 * 1000;
 const MAX_FAILED_ATTEMPTS = 5;
@@ -261,10 +260,9 @@ export const verifyStaff2FA = async (req, res) => {
 
     const session = createSessionToken(
       { usuario: userFound.usuario, rol: userFound.rol },
-      getClientIp(req),
-      STAFF_SESSION_TTL_MS
+      getClientIp(req)
     );
-    setSessionCookie(res, session.token, STAFF_SESSION_TTL_MS);
+    setSessionCookie(res, session.token);
 
     const usuarioRespuesta = {
       usuario: userFound.usuario,
@@ -431,10 +429,9 @@ export const demoStaffLogin = (req, res) => {
 
   const session = createSessionToken(
     { usuario: staffDemo.usuario, rol: staffDemo.rol },
-    getClientIp(req),
-    STAFF_SESSION_TTL_MS
+    getClientIp(req)
   );
-  setSessionCookie(res, session.token, STAFF_SESSION_TTL_MS);
+  setSessionCookie(res, session.token);
 
   return res.status(200).json({
     ok: true,
